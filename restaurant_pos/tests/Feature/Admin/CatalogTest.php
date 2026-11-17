@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\DiningTable;
 use App\Models\InvoiceSequence;
+use App\Models\Supply;
 use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -162,6 +163,50 @@ class CatalogTest extends AdminTestCase
         $this->assertSame(DataValidation::TYPE_LIST, $sheet->getCell('D2')->getDataValidation()->getType());
 
         $this->get(route('admin.catalogs.import.template', 'customers'))->assertNotFound();
+    }
+
+    public function test_bulk_imports_supplies_from_excel(): void
+    {
+        $book = new Spreadsheet;
+        $book->getActiveSheet()->fromArray([
+            ['Nombre', 'Unidad', 'Stock mínimo', 'Costo unitario', 'Estado'],
+            ['HARINA', 'KILOGRAMO', 10, 8.5, null],
+            ['ACEITE', 'lt', null, null, 'Inactivo'],
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        (new Xlsx($book))->save($path);
+
+        $this->get(route('admin.catalogs.index', 'supplies'))->assertSee('Carga masiva');
+        $this->post(route('admin.catalogs.import', 'supplies'), ['file' => new UploadedFile($path, 'insumos.xlsx', null, null, true)])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('ok', 'Carga masiva completada: 2 registros creados.');
+
+        $harina = Supply::where('supply_name', 'HARINA')->firstOrFail();
+        $this->assertSame('KG', $harina->measure);
+        $this->assertEquals(10, $harina->min_stock);
+        $this->assertEquals(8.5, $harina->cost_price);
+        $this->assertSame('ACTIVE', $harina->status);
+        $this->assertSame((string) $harina->id, $harina->supply_code);
+        $aceite = Supply::where('supply_name', 'ACEITE')->firstOrFail();
+        $this->assertSame('LT', $aceite->measure);
+        $this->assertSame('INACTIVE', $aceite->status);
+    }
+
+    public function test_supplies_import_rejects_unknown_units_and_existing_names(): void
+    {
+        $before = Supply::count();
+        $csv = "nombre,unidad,stock_minimo,costo_unitario,estado\nLIMÓN,UND,,,\nPAPA,KILOS,,,\nSAL,,,,\nAJO,GR,-1,,\n";
+
+        $this->post(route('admin.catalogs.import', 'supplies'), ['file' => UploadedFile::fake()->createWithContent('i.csv', $csv)])
+            ->assertSessionHasErrors('file');
+
+        $errors = implode("\n", session('errors')->get('file'));
+        foreach ([2, 3, 4, 5] as $line) {
+            $this->assertStringContainsString("Fila {$line}:", $errors);
+        }
+        $this->assertSame($before, Supply::count());
+
+        $this->get(route('admin.catalogs.import.template', 'supplies'))->assertOk()->assertDownload('plantilla-supplies.xlsx');
     }
 
     public function test_bulk_import_rejects_missing_columns_and_unreadable_files(): void

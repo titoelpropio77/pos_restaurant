@@ -6,6 +6,7 @@ use App\Support\SpreadsheetFile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -67,6 +68,15 @@ class CatalogImport
         $sequence = $def['sequence'] ?? null;
         $next = $sequence ? (int) $def['model']::query()->max($sequence) : 0;
 
+        // En los select el valor debe ser una de las opciones (p. ej. una unidad registrada)
+        $rules = [];
+        foreach ($import['columns'] as $field) {
+            $rules[$field] = $def['fields'][$field][2];
+            if ($def['fields'][$field][1] === 'select' && isset($def['fields'][$field][3])) {
+                $rules[$field] .= '|'.Rule::in(array_map('strval', array_keys(static::options($def['fields'][$field]))));
+            }
+        }
+
         foreach ($rows as $line => $cells) {
             $data = [];
             foreach ($import['columns'] as $header => $field) {
@@ -82,7 +92,7 @@ class CatalogImport
 
             $validator = Validator::make(
                 $data,
-                array_map(fn ($f) => $f[2], array_intersect_key($def['fields'], $data)),
+                $rules,
                 [],
                 array_map(fn ($f) => mb_strtolower($f[0]), $def['fields']),
             );

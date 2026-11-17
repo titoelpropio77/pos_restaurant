@@ -229,6 +229,29 @@ class Catalogs
                 ],
                 'delete' => 'status:INACTIVE',
                 'after' => fn (Model $m) => $m->updateQuietly(['supply_code' => (string) $m->id]),
+                'import' => [
+                    'columns' => [
+                        'nombre' => 'supply_name',
+                        'unidad' => 'measure',
+                        'stock_minimo' => 'min_stock',
+                        'costo_unitario' => 'cost_price',
+                        'estado' => 'status',
+                    ],
+                    'defaults' => ['min_stock' => 0, 'status' => 'ACTIVE'],
+                    'unique' => 'supply_name',
+                    'help' => [
+                        'nombre' => 'Obligatorio, hasta 60 caracteres. No puede repetir un insumo existente.',
+                        'unidad' => 'Obligatorio: una unidad de medida registrada, por nombre o abreviatura (KILOGRAMO o KG).',
+                        'stock_minimo' => 'Opcional, número mayor o igual a 0 (decimales con punto): avisa cuando el stock baja de este valor.',
+                        'costo_unitario' => 'Opcional, costo de referencia en Bs por unidad de medida (decimales con punto).',
+                        'estado' => 'Opcional: Activo o Inactivo (por defecto Activo).',
+                    ],
+                    'example' => [
+                        ['HARINA', 'KILOGRAMO', 10, 8.5, 'Activo'],
+                        ['ACEITE', 'LITRO', 5, 15, 'Activo'],
+                        ['TOMATE', 'UNIDAD', 30, 1.2, 'Activo'],
+                    ],
+                ],
             ],
 
             'warehouses' => [

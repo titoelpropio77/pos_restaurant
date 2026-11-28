@@ -204,6 +204,9 @@ class CatalogTest extends AdminTestCase
         foreach ([2, 3, 4, 5] as $line) {
             $this->assertStringContainsString("Fila {$line}:", $errors);
         }
+        // El error dice qué unidad vino y cuáles hay registradas
+        $this->assertStringContainsString('Fila 3: unidad de medida «KILOS» no existe. Use:', $errors);
+        $this->assertStringContainsString('KILOGRAMO (KG)', $errors);
         $this->assertSame($before, Supply::count());
 
         $this->get(route('admin.catalogs.import.template', 'supplies'))->assertOk()->assertDownload('plantilla-supplies.xlsx');

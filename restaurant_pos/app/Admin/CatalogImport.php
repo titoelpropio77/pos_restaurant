@@ -69,11 +69,15 @@ class CatalogImport
         $next = $sequence ? (int) $def['model']::query()->max($sequence) : 0;
 
         // En los select el valor debe ser una de las opciones (p. ej. una unidad registrada)
+        // y el error dice qué se escribió y qué opciones hay
         $rules = [];
+        $messages = [];
         foreach ($import['columns'] as $field) {
             $rules[$field] = $def['fields'][$field][2];
             if ($def['fields'][$field][1] === 'select' && isset($def['fields'][$field][3])) {
-                $rules[$field] .= '|'.Rule::in(array_map('strval', array_keys(static::options($def['fields'][$field]))));
+                $options = static::options($def['fields'][$field]);
+                $rules[$field] .= '|'.Rule::in(array_map('strval', array_keys($options)));
+                $messages["{$field}.in"] = mb_strtolower($def['fields'][$field][0]).' «:input» no existe. Use: '.static::choices($options).'.';
             }
         }
 
@@ -93,7 +97,7 @@ class CatalogImport
             $validator = Validator::make(
                 $data,
                 $rules,
-                [],
+                $messages,
                 array_map(fn ($f) => mb_strtolower($f[0]), $def['fields']),
             );
 
@@ -133,6 +137,14 @@ class CatalogImport
     private static function options(array $field): array
     {
         return is_callable($field[3]) ? ($field[3])() : $field[3];
+    }
+
+    /** Opciones para el mensaje de error: "KILOGRAMO (KG)", o sólo la etiqueta si coincide con la clave. */
+    private static function choices(array $options): string
+    {
+        return collect($options)
+            ->map(fn ($label, $key) => mb_strtolower((string) $label) === mb_strtolower((string) $key) ? (string) $label : "{$label} ({$key})")
+            ->implode(', ');
     }
 
     /** En los campos select acepta la clave o la etiqueta de la opción ("Activo" → ACTIVE). */

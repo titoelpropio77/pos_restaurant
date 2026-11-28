@@ -2721,15 +2721,35 @@ if (json.result[i].status!="ACTIVE") {
 }
 return enabled;
 }
+// Búsqueda de productos: espera a que el cajero deje de escribir, cancela la petición anterior
+// y sólo pinta la respuesta del último texto (si no, cada tecla agregaba sus resultados y salían repetidos)
+var productSearch = {timer: null, request: null, text: ''};
+
 function searchProductKeyUp(input){
-    input=$(input).val();
-    if (input.length>=3) {
-        $('#divProduct').empty();
-        $.get(ROUTES.searchProduct, {productName:input},function(res){
+    var text = $.trim($(input).val());
+    clearTimeout(productSearch.timer);
+    if (text.length < 3) {
+        return;
+    }
+    productSearch.timer = setTimeout(function () {
+        runProductSearch(text);
+    }, 250);
+}
+
+function runProductSearch(input){
+    productSearch.text = input;
+    if (productSearch.request) {
+        productSearch.request.abort();
+    }
+    productSearch.request = $.get(ROUTES.searchProduct, {productName:input},function(res){
+            if (input !== productSearch.text) {
+                return;
+            }
             var json = $.parseJSON(res);
             if (verifyError(json.error)) {
                 return;
             }
+            $('#divProduct').empty();
 
             for (var i = 0; i < json.result.length; i++) {
                if (json.result[i].status=="ACTIVE") {
@@ -2790,8 +2810,6 @@ function searchProductKeyUp(input){
             }
         }
     });
-};
-
 }
 productNameBarcode="";
 function verifyBarcodeProd(input){

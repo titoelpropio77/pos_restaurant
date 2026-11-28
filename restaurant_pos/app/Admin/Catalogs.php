@@ -77,7 +77,7 @@ class Catalogs
                     'defaults' => ['status' => 'ACTIVE'],
                     'unique' => 'group_name',
                     'help' => [
-                        'nombre' => 'Obligatorio, hasta 60 caracteres. No puede repetir una categoría existente.',
+                        'nombre' => 'Obligatorio, hasta 60 caracteres. Si la categoría ya existe, se actualizan sus otros datos.',
                         'color' => 'Opcional, en hexadecimal (#d9534f).',
                         'orden' => 'Opcional, número entero: posición del botón en el POS. Vacío: al final.',
                         'estado' => 'Opcional: Activo o Inactivo (por defecto Activo).',
@@ -240,7 +240,7 @@ class Catalogs
                     'defaults' => ['min_stock' => 0, 'status' => 'ACTIVE'],
                     'unique' => 'supply_name',
                     'help' => [
-                        'nombre' => 'Obligatorio, hasta 60 caracteres. No puede repetir un insumo existente.',
+                        'nombre' => 'Obligatorio, hasta 60 caracteres. Si el insumo ya existe, se actualizan sus otros datos (las celdas vacías no cambian).',
                         'unidad' => 'Obligatorio: una unidad de medida registrada, por nombre o abreviatura (KILOGRAMO o KG).',
                         'stock_minimo' => 'Opcional, número mayor o igual a 0 (decimales con punto): avisa cuando el stock baja de este valor.',
                         'costo_unitario' => 'Opcional, costo de referencia en Bs por unidad de medida (decimales con punto).',

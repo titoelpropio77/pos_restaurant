@@ -119,7 +119,7 @@ class CatalogTest extends AdminTestCase
 
         $errors = implode("\n", session('errors')->get('file'));
         $this->assertStringContainsString('Fila 3:', $errors);
-        $this->assertStringContainsString('Fila 4:', $errors);
+        $this->assertStringNotContainsString('Fila 4:', $errors); // ya existe: se actualizaría
         $this->assertStringContainsString('Fila 5:', $errors);
         $this->assertStringContainsString('Fila 6:', $errors);
         $this->assertStringNotContainsString('Fila 2:', $errors);
@@ -192,24 +192,44 @@ class CatalogTest extends AdminTestCase
         $this->assertSame('INACTIVE', $aceite->status);
     }
 
-    public function test_supplies_import_rejects_unknown_units_and_existing_names(): void
+    public function test_supplies_import_rejects_unknown_units_and_repeated_names(): void
     {
         $before = Supply::count();
-        $csv = "nombre,unidad,stock_minimo,costo_unitario,estado\nLIMÓN,UND,,,\nPAPA,KILOS,,,\nSAL,,,,\nAJO,GR,-1,,\n";
+        $csv = "nombre,unidad,stock_minimo,costo_unitario,estado\nLIMÓN,UND,,,\nPAPA,KILOS,,,\nSAL,,,,\nAJO,GR,-1,,\nlimón,UND,,,\n";
 
         $this->post(route('admin.catalogs.import', 'supplies'), ['file' => UploadedFile::fake()->createWithContent('i.csv', $csv)])
             ->assertSessionHasErrors('file');
 
         $errors = implode("\n", session('errors')->get('file'));
-        foreach ([2, 3, 4, 5] as $line) {
+        foreach ([3, 4, 5] as $line) {
             $this->assertStringContainsString("Fila {$line}:", $errors);
         }
+        $this->assertStringContainsString('Fila 6: «LIMÓN» está repetido en la fila 2.', $errors);
         // El error dice qué unidad vino y cuáles hay registradas
         $this->assertStringContainsString('Fila 3: unidad de medida «KILOS» no existe. Use:', $errors);
         $this->assertStringContainsString('KILOGRAMO (KG)', $errors);
         $this->assertSame($before, Supply::count());
 
         $this->get(route('admin.catalogs.import.template', 'supplies'))->assertOk()->assertDownload('plantilla-supplies.xlsx');
+    }
+
+    public function test_supplies_import_updates_the_existing_ones(): void
+    {
+        $papa = Supply::create(['supply_name' => 'PAPA', 'measure' => 'KG', 'min_stock' => 3, 'cost_price' => 4, 'status' => 'ACTIVE']);
+        $before = Supply::count();
+        $csv = "nombre,unidad,stock_minimo,costo_unitario,estado\npapa,GR,500,,\nCAMOTE,KG,1,6,\n";
+
+        $this->post(route('admin.catalogs.import', 'supplies'), ['file' => UploadedFile::fake()->createWithContent('i.csv', $csv)])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('ok', 'Carga masiva completada: 1 insumo creado y 1 insumo actualizado.');
+
+        $this->assertSame($before + 1, Supply::count());
+        $papa->refresh();
+        $this->assertSame('PAPA', $papa->supply_name); // conserva el nombre registrado
+        $this->assertSame('GR', $papa->measure);
+        $this->assertEquals(500, $papa->min_stock);
+        $this->assertEquals(4, $papa->cost_price); // celda vacía: no cambia
+        $this->assertSame('ACTIVE', $papa->status);
     }
 
     public function test_bulk_import_rejects_missing_columns_and_unreadable_files(): void

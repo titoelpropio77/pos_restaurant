@@ -97,10 +97,18 @@ class CatalogController extends Controller
     {
         $def = $this->importable($catalog);
         $request->validate(['file' => 'required|file|max:5120|extensions:'.implode(',', SpreadsheetFile::EXTENSIONS)], [], ['file' => 'archivo']);
-        $count = CatalogImport::run($def, $request->file('file'));
+        ['created' => $created, 'updated' => $updated] = CatalogImport::run($def, $request->file('file'));
+
+        $parts = [];
+        if ($created || ! $updated) {
+            $parts[] = "{$created} ".($created === 1 ? $def['singular'].' '.Catalogs::agree($def, 'creado') : 'registros creados');
+        }
+        if ($updated) {
+            $parts[] = "{$updated} ".($updated === 1 ? $def['singular'].' '.Catalogs::agree($def, 'actualizado') : 'registros actualizados');
+        }
 
         return redirect()->route('admin.catalogs.index', $catalog)
-            ->with('ok', "Carga masiva completada: {$count} ".($count === 1 ? $def['singular'] : 'registros').' '.($count === 1 ? Catalogs::agree($def, 'creado') : 'creados').'.');
+            ->with('ok', 'Carga masiva completada: '.implode(' y ', $parts).'.');
     }
 
     public function edit(string $catalog, int $id): View

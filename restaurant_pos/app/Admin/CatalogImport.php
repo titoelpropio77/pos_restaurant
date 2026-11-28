@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * La definición indica:
  *  - columns:  [encabezado del archivo => campo del formulario]
  *  - defaults: valores para las celdas vacías
- *  - unique:   campo que no puede repetirse (sin distinguir mayúsculas)
+ *  - unique:   campo que identifica el registro (sin distinguir mayúsculas). Si ya existe, la fila
+ *              actualiza sus otros campos y las celdas vacías conservan el valor actual.
  *  - help:     [encabezado => explicación] para el modal y la hoja de instrucciones
  *  - example:  filas de ejemplo de la plantilla
  *
@@ -49,11 +50,11 @@ class CatalogImport
     }
 
     /**
-     * @return int registros creados
+     * @return array{created: int, updated: int}
      *
      * @throws ValidationException
      */
-    public static function run(array $def, UploadedFile $file): int
+    public static function run(array $def, UploadedFile $file): array
     {
         $import = $def['import'];
         $rows = SpreadsheetFile::read($file, array_keys($import['columns']));
@@ -62,7 +63,7 @@ class CatalogImport
         $seen = [];
         $unique = $import['unique'] ?? null;
         $existing = $unique
-            ? $def['model']::query()->pluck($unique)->map(fn ($v) => mb_strtolower(trim((string) $v)))->flip()->all()
+            ? $def['model']::query()->get()->keyBy(fn ($m) => mb_strtolower(trim((string) $m->{$unique})))->all()
             : [];
 
         $sequence = $def['sequence'] ?? null;
@@ -82,10 +83,23 @@ class CatalogImport
         }
 
         foreach ($rows as $line => $cells) {
+            $key = $unique ? mb_strtolower(trim((string) ($cells[array_search($unique, $import['columns'], true)] ?? ''))) : '';
+            $model = $key !== '' ? ($existing[$key] ?? null) : null;
+
             $data = [];
             foreach ($import['columns'] as $header => $field) {
                 $value = $cells[$header] ?? '';
-                $data[$field] = $value === '' ? ($import['defaults'][$field] ?? null) : static::option($def['fields'][$field], $value);
+                if ($value !== '') {
+                    $data[$field] = static::option($def['fields'][$field], $value);
+                } elseif ($model) {
+                    // Al actualizar, la celda vacía deja el valor que ya tenía
+                    $data[$field] = $model->getRawOriginal($field);
+                } else {
+                    $data[$field] = $import['defaults'][$field] ?? null;
+                }
+            }
+            if ($model) {
+                $data[$unique] = $model->{$unique};
             }
 
             if ($sequence && $data[$sequence] === null) {
@@ -105,33 +119,33 @@ class CatalogImport
                 $errors[] = "Fila {$line}: {$message}";
             }
 
-            if ($unique && filled($data[$unique])) {
-                $key = mb_strtolower($data[$unique]);
-                if (isset($existing[$key])) {
-                    $errors[] = "Fila {$line}: «{$data[$unique]}» ya existe.";
-                } elseif (isset($seen[$key])) {
+            if ($key !== '') {
+                if (isset($seen[$key])) {
                     $errors[] = "Fila {$line}: «{$data[$unique]}» está repetido en la fila {$seen[$key]}.";
                 }
                 $seen[$key] ??= $line;
             }
 
-            $records[] = $data;
+            $records[] = [$model, $data];
         }
 
         if ($errors) {
             throw ValidationException::withMessages(['file' => array_slice($errors, 0, 50)]);
         }
 
-        DB::transaction(function () use ($def, $records) {
-            foreach ($records as $data) {
-                $record = $def['model']::create($data);
+        $created = 0;
+        DB::transaction(function () use ($def, $records, &$created) {
+            foreach ($records as [$model, $data]) {
+                $isNew = $model === null;
+                $record = $isNew ? $def['model']::create($data) : tap($model)->update($data);
+                $created += (int) $isNew;
                 if (isset($def['after'])) {
-                    ($def['after'])($record, true);
+                    ($def['after'])($record, $isNew);
                 }
             }
         });
 
-        return count($records);
+        return ['created' => $created, 'updated' => count($records) - $created];
     }
 
     private static function options(array $field): array

@@ -62,7 +62,7 @@ class DashboardController extends Controller
                 ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
                 ->whereIn('sales.id', $active()->select('id'))
                 ->groupBy('sale_items.product_name')
-                ->selectRaw('sale_items.product_name, sum(sale_items.quantity) as quantity, sum(cast(nullif(sale_items.subtotal, \'\') as numeric)) as importe')
+                ->selectRaw('sale_items.product_name, sum(sale_items.quantity) as quantity, sum(cast(nullif(sale_items.subtotal, \'\') as numeric)) as total')
                 ->orderByDesc('quantity')
                 ->limit(8)
                 ->get(),

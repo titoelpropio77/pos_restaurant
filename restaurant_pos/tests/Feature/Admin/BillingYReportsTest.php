@@ -103,6 +103,29 @@ class BillingYReportsTest extends AdminTestCase
         $this->assertEquals(9.1, $rows->first()['debit']);
     }
 
+    public function test_the_ranking_reports_fill_every_column(): void
+    {
+        $this->sell('4189179011');
+
+        $product = collect(Registry::get('products')->rows(Filters::from(request())))->first();
+        $this->assertSame('SILPANCHO', $product['product']);
+        $this->assertNotSame('—', $product['category']);
+        $this->assertEquals(70, $product['total']);
+
+        $customer = collect(Registry::get('customers')->rows(Filters::from(request())))->first();
+        $this->assertSame(1, $customer['purchases']);
+        $this->assertSame(today()->toDateString(), substr((string) $customer['last'], 0, 10));
+    }
+
+    public function test_the_dashboard_shows_the_amount_of_the_best_sellers(): void
+    {
+        $this->sell();
+
+        $products = $this->get(route('admin.dashboard'))->assertOk()->viewData('topProducts');
+
+        $this->assertEquals(70, $products->firstWhere('product_name', 'SILPANCHO')->total);
+    }
+
     public function test_the_cash_count_of_panel_matches_with_the_closing_of_pos(): void
     {
         $this->sell();

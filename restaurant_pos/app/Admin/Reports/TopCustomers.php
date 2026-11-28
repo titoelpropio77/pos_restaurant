@@ -40,7 +40,7 @@ class TopCustomers extends Report
         return $this->sales($f)->where('status', 'ACTIVE')
             ->where('customer_name', '<>', 'SIN NOMBRE')
             ->groupBy('customer_name', 'customer_tax_id')
-            ->selectRaw('customer_name, customer_tax_id, count(*) as compras, sum(invoice_total) as total, max(sale_date) as ultima')
+            ->selectRaw('customer_name, customer_tax_id, count(*) as purchases, sum(invoice_total) as total, max(sale_date) as last')
             ->orderByDesc('total')
             ->limit(500)
             ->get()

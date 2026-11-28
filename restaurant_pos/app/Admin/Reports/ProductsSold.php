@@ -56,7 +56,7 @@ class ProductsSold extends Report
             ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
             ->when($f->categoryId, fn ($q) => $q->where('products.category_id', $f->categoryId))
             ->groupBy('sale_items.product_name', 'categories.group_name')
-            ->selectRaw('sale_items.product_name as producto, categories.group_name as categoria, sum(sale_items.quantity) as quantity')
+            ->selectRaw('sale_items.product_name as product, categories.group_name as category, sum(sale_items.quantity) as quantity')
             ->selectRaw("sum(coalesce(cast(nullif(sale_items.subtotal, '') as numeric), sale_items.quantity * sale_items.sale_price)) as total")
             ->orderByDesc('total')
             ->get();

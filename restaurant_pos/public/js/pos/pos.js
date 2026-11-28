@@ -1281,7 +1281,6 @@ function loadSuggestion(button, id) {
 // if (spanNombre.length!=0) {
 // listSaleItem(boton,id);
 // }else{
-    $('#titleProductSuggestion').val($(button).attr('name'));
     // $('#loading').css('display','block');
     $('#divSuggestion').empty();
     $.get(ROUTES.optionsProduct, {idProduct: id}, function (res) {
@@ -1295,7 +1294,7 @@ function loadSuggestion(button, id) {
             }
 
             $('#ModalSuggestions').modal('show');
-            $('#titleProductSuggestion').text($(button).attr('name'));
+            $('#titleProductSuggestion').text($.trim($(button).text()));
 
         } else {
             listSaleItem(button, id,"");

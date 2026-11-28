@@ -231,7 +231,9 @@ class TableController extends Controller
             'idTable' => ['required', 'integer'],
             'saleDate' => ['required', 'date'],
             'mode' => ['required', 'in:equal,items'],
-            'parts' => ['required_if:mode,equal', 'nullable', 'integer', 'min:1', 'max:50'],
+            // Partes totales de la mesa (no las que faltan); sin ellas se usan las guardadas
+            'parts' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'defaultParts' => ['nullable', 'integer', 'min:1', 'max:50'],
             'items' => ['required_if:mode,items', 'nullable', 'array'],
             'items.*.id' => ['required', 'integer'],
             'items.*.quantity' => ['nullable', 'numeric', 'min:0'],

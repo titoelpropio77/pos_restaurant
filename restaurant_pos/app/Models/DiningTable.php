@@ -29,7 +29,13 @@ class DiningTable extends Model
         'ticket_count',
         'customer_name',
         'waiter_name',
+        'split_state',
     ];
+
+    protected function casts(): array
+    {
+        return ['split_state' => 'array'];
+    }
 
     public function branch(): BelongsTo
     {
@@ -54,6 +60,7 @@ class DiningTable extends Model
             'customer_name' => '',
             'color' => '',
             'waiter_name' => '',
+            'split_state' => null,
         ]);
     }
 

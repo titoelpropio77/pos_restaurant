@@ -55,6 +55,7 @@ class TableOrder extends Model
         'timed',
         'time_start',
         'time_end',
+        'pending_amount',
     ];
 
     protected function casts(): array
@@ -67,7 +68,29 @@ class TableOrder extends Model
             'sale_date' => 'date:Y-m-d',
             'unit_factor' => 'decimal:3',
             'factor' => 'decimal:5',
+            'pending_amount' => 'decimal:2',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Si la cantidad cambia fuera de la cuenta compartida (pagar, traspasar, eliminar),
+        // el saldo vuelve a ser cantidad × precio.
+        static::saving(function (TableOrder $item) {
+            if ($item->isDirty('quantity') && ! $item->isDirty('pending_amount')) {
+                $item->pending_amount = null;
+            }
+        });
+    }
+
+    /**
+     * Lo que falta cobrar del ítem, en centavos.
+     */
+    public function pendingCents(): int
+    {
+        return $this->pending_amount !== null
+            ? (int) round((float) $this->pending_amount * 100)
+            : (int) round((float) $this->quantity * (float) $this->sale_price * 100);
     }
 
     public function diningTable(): BelongsTo

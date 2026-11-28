@@ -71,14 +71,23 @@
         lines: {},      // id de ítem => línea de la parte (vista previa del servidor)
         mode: 'equal',
         parts: 2,
-        paid: [],       // partes cobradas en esta sesión del modal
+        defaultParts: 2,
+        partsChosen: false, // el cajero cambió las partes; si no, manda las guardadas en el servidor
+        paid: [],       // partes ya cobradas (vienen del servidor: sobreviven a cerrar el modal)
         total: 0,
         timer: null,
         request: null
     };
 
-    function remainingParts() {
-        return Math.max(1, split.parts - split.paid.length);
+    var METHOD_LABELS = {CONTADO: 'Efectivo', QR: 'QR', CREDITO: 'Tarjeta / crédito', CONSUMO: 'Consumo interno'};
+
+    // Partes totales de la mesa: el servidor descuenta las ya cobradas
+    function partsParams(data) {
+        data.defaultParts = split.defaultParts;
+        if (split.partsChosen) {
+            data.parts = split.parts;
+        }
+        return data;
     }
 
     function chosenItems() {
@@ -133,14 +142,19 @@
         $('#splitPaidSummary').text(split.paid.length ? split.paid.length + (split.paid.length === 1 ? ' parte cobrada' : ' partes cobradas') : '');
         $('#splitPaidList').html(split.paid.length ? '<span class="pos-label">Partes cobradas</span>' + split.paid.map(function (part, i) {
             return '<div class="pos-split-paid-row"><span class="pos-split-paid-n">' + (i + 1) + '</span>' +
-                '<span class="pos-split-paid-name">' + esc(part.name) + (part.taxId ? ' <small>NIT ' + esc(part.taxId) + '</small>' : '') + '</span>' +
-                '<span class="pos-split-paid-method">' + esc(part.method) + '</span><b>Bs ' + money(part.total) + '</b></div>';
+                '<span class="pos-split-paid-name">' + esc(part.name) + (part.tax_id ? ' <small>NIT ' + esc(part.tax_id) + '</small>' : '') + '</span>' +
+                '<span class="pos-split-paid-method">' + esc(METHOD_LABELS[part.method] || part.method) + '</span><b>Bs ' + money(part.total) + '</b></div>';
         }).join('') : '');
     }
 
     function applyPreview(result) {
         split.total = parseFloat(result.total) || 0;
         split.lines = {};
+        if (result.parts !== undefined) {
+            split.parts = parseInt(result.parts, 10) || split.parts;
+            split.paid = result.paid || [];
+            renderSplitHead();
+        }
         (result.lines || []).forEach(function (line) {
             split.lines[line.id] = line;
         });
@@ -165,9 +179,8 @@
         clearTimeout(split.timer);
         split.timer = setTimeout(function () {
             var data = {idTable: window.idTable, saleDate: window.vf_sale, mode: split.mode};
-            if (split.mode === 'equal') {
-                data.parts = remainingParts();
-            } else {
+            partsParams(data);
+            if (split.mode !== 'equal') {
                 data.items = chosenItems();
                 if (data.items.length === 0) {
                     applyPreview({total: 0, lines: []});
@@ -283,9 +296,12 @@
                     return;
                 }
 
+                // Partes y cobros previos llegan con la vista previa (si la mesa ya tenía una cuenta compartida)
                 split.paid = [];
                 split.mode = 'equal';
-                split.parts = isDiningRoom() ? 2 : Math.min(50, Math.max(2, parseInt(window.numberPerson, 10) || 2));
+                split.partsChosen = false;
+                split.defaultParts = isDiningRoom() ? 2 : Math.min(50, Math.max(2, parseInt(window.numberPerson, 10) || 2));
+                split.parts = split.defaultParts;
                 $('input[name=splitMode][value=equal]').prop('checked', true);
                 $('#splitEqual').show();
                 $('#splitTableNumber').text(window.numberTable);
@@ -319,6 +335,7 @@
 
         setParts: function (value) {
             split.parts = Math.min(50, Math.max(split.paid.length + 1, parseInt(value, 10) || 1));
+            split.partsChosen = true;
             renderSplitHead();
             refreshPreview();
         },
@@ -397,11 +414,11 @@
                 paymentMethod: method,
                 received: method === 'CONTADO' ? received : ''
             };
-            if (split.mode === 'equal') {
-                data.parts = remainingParts();
-            } else {
+            partsParams(data);
+            if (split.mode !== 'equal') {
                 data.items = chosenItems();
             }
+            var number = split.paid.length + 1;
 
             var button = $('#btnSplitCharge').prop('disabled', true);
             $.post(ROUTES.tableSplitCharge, data, function (res) {
@@ -413,10 +430,11 @@
 
                 var result = json.result;
                 TicketPrint.receipt(result.sale_id);
-                split.paid.push({name: name || 'SIN NOMBRE', taxId: data.customerTaxId, method: $('input[name=splitPayment]:checked').parent().text().trim(), total: result.total});
+                // Se muestra al instante; la vista previa siguiente trae la lista guardada en el servidor
+                split.paid.push({name: name || 'SIN NOMBRE', tax_id: data.customerTaxId, method: method, total: result.total});
 
                 var change = parseFloat(result.change) || 0;
-                alertify.success('PARTE ' + split.paid.length + ' COBRADA: Bs ' + money(result.total) + (change > 0 ? ' · CAMBIO Bs ' + money(change) : ''));
+                alertify.success('PARTE ' + number + ' COBRADA: Bs ' + money(result.total) + (change > 0 ? ' · CAMBIO Bs ' + money(change) : ''));
 
                 if (result.closed) {
                     $('#ModalSplitBill').modal('hide');

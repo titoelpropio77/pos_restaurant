@@ -3,7 +3,7 @@
 @section('title', 'Caja')
 
 @section('content')
-    <p class="mb-4 max-w-3xl text-sm text-muted">Cajas abiertas ahora y cierres realizados, con el efectivo esperado, el contado y la diferencia.</p>
+    <p class="mb-4 max-w-3xl text-sm text-muted">Una caja por sucursal: la abre un cajero y venden en ella todos los de la sucursal. Cajas abiertas ahora y cierres realizados, con el efectivo esperado, el contado y la diferencia.</p>
 
     <h2 class="mb-2 font-semibold">Cajas abiertas</h2>
     <div class="card mb-6 overflow-x-auto">
@@ -11,7 +11,7 @@
             <thead>
                 <tr>
                     <th>Sucursal</th>
-                    <th>Cajero</th>
+                    <th>Abrió</th>
                     <th>Apertura</th>
                     <th class="text-right">Monto inicial</th>
                     <th class="text-right">Esperado</th>

@@ -24,7 +24,7 @@ class PosController extends Controller
             'user' => Auth::user(),
             'pos' => $pos,
             'options' => Tenant::options(),
-            'mustOpenCash' => $authenticated && $cashSessions->enabled() && ! $cashSessions->current(Auth::user()),
+            'mustOpenCash' => $authenticated && $cashSessions->enabled() && ! $cashSessions->current(),
             'exchangeRateCurrent' => (float) UserLogin::latest('id')->value('exchange_rate'),
             'routes' => $this->routes(),
         ]);

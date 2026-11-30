@@ -425,6 +425,7 @@ subTotal = parseFloat(inputSubtotal.val()) + aux;
         spanSubTotal.text(subTotal.toFixed(2));
 
         spanQuantity.text(count);
+        $(spanQuantity).closest('tr').find('.pos-qty-btn[data-step="-1"]').prop('disabled', parseFloat(count) <= 1);
 
     } else {
         total=0;
@@ -462,7 +463,7 @@ subTotal = parseFloat(inputSubtotal.val()) + aux;
     print_station_1=$(button).attr('print_station_1')==undefined?"":$(button).attr('print_station_1');
     printKitchen=$(button).attr('print_kitchen')==undefined?"":$(button).attr('print_kitchen');
     
-    tbody.append('<tr class="colorhover" style="     font-weight: bold;    " ><td  style="    border-top: 1px solid #333;width: 9.5%;    text-align: right;"><button style="display:none" name="managementPrint"  print_station_4="'+print_station_4+'" print_station_3="'+print_station_3+'" print_station_2="'+print_station_2+'" print_station_1="'+print_station_1+'" print_kitchen="'+printKitchen+'"></button><input readonly="" type="hidden" value="' + id + '" name="inputIdProduct" class="form-control"><input readonly="" type="hidden" value="' + quantity + '" name="quantity" class="form-control"><span id="spanQuantity">' + quantity + '</span>' +
+    tbody.append('<tr class="colorhover" style="     font-weight: bold;    " ><td  style="    border-top: 1px solid #333;width: 9.5%;    text-align: right;"><button style="display:none" name="managementPrint"  print_station_4="'+print_station_4+'" print_station_3="'+print_station_3+'" print_station_2="'+print_station_2+'" print_station_1="'+print_station_1+'" print_kitchen="'+printKitchen+'"></button><input readonly="" type="hidden" value="' + id + '" name="inputIdProduct" class="form-control"><input readonly="" type="hidden" value="' + quantity + '" name="quantity" class="form-control">' + quantityControl(quantity, typeProduct == "TIEMPO") +
         '<td style="     border-top: 1px solid #333;      width: 52.5%;"><input name="productQr" type="hidden" value="' + qr + '"><input id="inputProductId' + i + '" name="nameProduct" type="hidden" value="' + name + '"><span nameProduct="' + name + '" id="spanProd' + id + '" name="nameProduct" >' + name + '</span><input class="form-control" type="hidden" name="noteProduct" onchange="addNote(this,' + i + ')" onblur="addNote(this,' + i + ')"  id="noteProduct' + i + '">' +
         '<td  style="     text-align: right;  border-top: 1px solid #333;    width: 11%;  text-align: right;"><input readonly="" name="price" type="hidden" value="' + price + '" class="form-control"><span id="spanPrice">' + price.toFixed(2) + '</span>' +
         '<td style="     text-align: right;    border-top: 1px solid #333;    width: 11%;  text-align: right;"><input name="typeProduct" type="hidden" value="'+$(button).attr("product_type")+'"><input readonly="" type="hidden"  value="' + (aux).toFixed(2) + '" name="subTotal" class="form-control col-xs-3"><span id="spanSubTotal">' + (aux).toFixed(2) + '</span>' +
@@ -522,6 +523,58 @@ function clearDetail() {
     transactionTigoMoney=null;
     $('#selectTypePaymentCredit').prop('selectedIndex',0);
 }
+
+/**
+ * Cantidad de una fila del detalle de venta con botones − y + (los productos por tiempo no los
+ * llevan: su subtotal sale del tiempo transcurrido).
+ */
+function quantityControl(quantity, timed) {
+    var span = '<span id="spanQuantity">' + quantity + '</span>';
+    if (timed) {
+        return span;
+    }
+    return '<span class="pos-qty">' +
+        '<button type="button" class="pos-qty-btn" data-step="-1" title="Quitar uno" aria-label="Quitar uno"' + (parseFloat(quantity) <= 1 ? ' disabled' : '') + '>−</button>' +
+        span +
+        '<button type="button" class="pos-qty-btn" data-step="1" title="Agregar uno" aria-label="Agregar uno">+</button>' +
+        '</span>';
+}
+
+/** Total del detalle de venta a partir de los subtotales de sus filas. */
+function recalculateSaleTotal() {
+    var total = 0;
+    $('#tableDetail input[name=subTotal]').each(function () {
+        total += parseFloat($(this).val()) || 0;
+    });
+    totalBs = total.toFixed(2);
+    $('#totalBs').val(totalBs);
+    $('#totalUsd').val((total / exchangeRate).toFixed(2));
+}
+
+// − / + en la cantidad: el subtotal conserva el precio unitario de la fila (con el descuento con
+// que se agregó, si lo tuvo). Para quitar el producto está el botón de eliminar.
+$(document).on('click', '#tableDetail .pos-qty-btn', function (e) {
+    e.preventDefault();
+    var row = $(this).closest('tr');
+    var inputQty = row.find('input[name=quantity]');
+    var inputSubtotal = row.find('input[name=subTotal]');
+    var current = parseFloat(inputQty.val()) || 0;
+    var next = current + parseFloat($(this).data('step'));
+
+    if (next <= 0) {
+        return;
+    }
+
+    var unit = current > 0 ? (parseFloat(inputSubtotal.val()) || 0) / current : parseFloat(row.find('input[name=price]').val()) || 0;
+    var subtotal = unit * next;
+
+    inputQty.val(next.toFixed(2));
+    row.find('#spanQuantity').text(next.toFixed(2));
+    inputSubtotal.val(subtotal.toFixed(2));
+    row.find('#spanSubTotal').text(subtotal.toFixed(2));
+    row.find('.pos-qty-btn[data-step="-1"]').prop('disabled', next <= 1);
+    recalculateSaleTotal();
+});
 
 $(document).on("click", ".delete-btn", function () {
 
@@ -2896,6 +2949,7 @@ function addQtyProdBarcode(input){//esta funcion agrega la cantidad al producto 
         spanSubTotal.text(subTotal.toFixed(2));
 
         spanQuantity.text(count);
+        $(spanQuantity).closest('tr').find('.pos-qty-btn[data-step="-1"]').prop('disabled', parseFloat(count) <= 1);
         $(input).val("");
         $('#inputBarcode').val("");
         $('#inputBarcode').focus();

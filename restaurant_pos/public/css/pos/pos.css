@@ -633,7 +633,26 @@ body.pos-body-login .pos-app { display: none; }
 #tableDetail > tbody > tr.colorhover { background: transparent; font-weight: 600 !important; }
 #tableDetail > tbody > tr.colorhover:hover { background: var(--pos-accent-soft); }
 #tableDetail > tbody > tr > td { width: auto !important; padding: 7px 6px !important; }
-#tableDetail > tbody > tr > td:nth-child(1) { width: 52px !important; }
+#tableDetail > tbody > tr > td:nth-child(1) { width: 96px !important; }
+
+/* Cantidad con − y + en el detalle de venta */
+#tableDetail .pos-qty { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#tableDetail .pos-qty-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--pos-border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--pos-ink);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+#tableDetail .pos-qty-btn:hover:not([disabled]) { border-color: var(--pos-accent); background: var(--pos-accent-soft); }
+#tableDetail .pos-qty-btn[disabled] { opacity: .35; cursor: default; }
+#tableDetail .pos-qty #spanQuantity { min-width: 34px; text-align: center; }
 #tableDetail > tbody > tr > td:nth-child(3),
 #tableDetail > tbody > tr > td:nth-child(4) { width: 70px !important; }
 #tableDetail > tbody > tr > td:last-child { width: 1% !important; white-space: nowrap; padding: 4px !important; text-align: right; }

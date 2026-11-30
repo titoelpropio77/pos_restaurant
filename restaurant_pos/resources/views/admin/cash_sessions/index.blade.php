@@ -32,7 +32,7 @@
                                   onsubmit="return confirm('¿Cerrar esta caja? No se podrá reabrir.')">
                                 @csrf
                                 <input type="number" step="0.01" min="0" name="counted_cash" required placeholder="Efectivo contado" aria-label="Efectivo contado" class="field w-40">
-                                <input type="text" name="notes" maxlength="500" required placeholder="Motivo" aria-label="Motivo del cierre" class="field w-48">
+                                <input type="text" name="notes" maxlength="500" placeholder="Motivo (opcional)" aria-label="Motivo del cierre (opcional)" class="field w-48">
                                 <button class="btn-primary btn-small"><i class="fa fa-lock"></i> Cerrar</button>
                             </form>
                         </td>

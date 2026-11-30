@@ -35,10 +35,10 @@ class CashSessionController extends Controller
     {
         $data = $request->validate([
             'counted_cash' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
-            'notes' => ['required', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $cashSessions->close($cashSession, (float) $data['counted_cash'], $data['notes'], $request->user());
+        $cashSessions->close($cashSession, (float) $data['counted_cash'], $data['notes'] ?? null, $request->user());
 
         return back()->with('ok', 'Caja cerrada correctamente.');
     }

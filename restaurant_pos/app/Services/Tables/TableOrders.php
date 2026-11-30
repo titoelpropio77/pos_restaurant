@@ -152,7 +152,12 @@ class TableOrders
     {
         DB::transaction(function () use ($source, $destination, $data, $user) {
             $date = $data['date'];
-            $destinationFree = ($data['statusTable'] ?? '') === 'open';
+            // El estado se toma de la mesa, no del navegador (el POS envía 'abierta'/'ocupado')
+            $destination = DiningTable::lockForUpdate()->findOrFail($destination->id);
+            if ($destination->processing === 'S') {
+                throw new PosException('LA MESA DESTINO ESTÁ EN PROCESO DE COBRO');
+            }
+            $destinationFree = ! $destination->isOccupied();
 
             if ($destinationFree) {
                 $isDiningRoom = $this->isDiningRoom($data);

@@ -98,15 +98,19 @@ class TableTest extends PosTestCase
             'statusTable' => $status, 'enableTable' => 0, 'dining_room' => 'no_dining_room',
         ];
 
-        $this->ajax('post', 'pos.diningTables.transfer', $data('open'))->assertJson(['error' => '']);
-        $this->ajax('post', 'pos.diningTables.transfer', $data('occupied'))->assertJson(['error' => '']);
+        // Los valores que envía el POS: la mesa destino libre debe quedar ocupada
+        $this->ajax('post', 'pos.diningTables.transfer', $data('abierta'))->assertJson(['error' => '']);
+        $this->assertSame('S', $this->table2->fresh()->occupied);
+        $this->ajax('post', 'pos.diningTables.transfer', $data('ocupado'))->assertJson(['error' => '']);
 
         $this->assertEquals(1, $item->fresh()->quantity);
         $this->assertEquals(2, TableOrder::where('dining_table_id', $this->table2->id)->sole()->quantity);
         $this->assertSame('S', $this->table2->fresh()->occupied);
 
-        $this->ajax('post', 'pos.diningTables.transfer', array_merge($data('occupied'), ['quantity' => [5]]))
+        $this->ajax('post', 'pos.diningTables.transfer', array_merge($data('ocupado'), ['quantity' => [5]]))
             ->assertJson(['error' => 'NO EXISTE ESA CANTIDAD EN ESA MESA']);
+        $this->ajax('post', 'pos.diningTables.transfer', array_merge($data('ocupado'), ['idTableTransfer' => $this->table1->id]))
+            ->assertJson(['error' => 'NO PUEDE TRASPASAR A LA MISMA MESA']);
     }
 
     public function test_checkout_total_releases_the_table(): void

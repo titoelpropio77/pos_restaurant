@@ -2108,6 +2108,8 @@ function transferItemTable(button) {
             $('#ModalTableItem').modal('hide');
             listTables();
 
+        }).fail(function (xhr, ajaxOptions, thrownError) {
+            failErrors(xhr, ajaxOptions, thrownError);
         });
 }
 function increaseProductTable(idTable, numberTable) {

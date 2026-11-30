@@ -41,9 +41,11 @@ class TableOrders
                 throw new PosException('MESERO NO ENCONTRADO');
             }
 
-            // El código del mesero no viaja al navegador: se verifica aquí contra el mesero elegido.
-            $codeRequired = ! Tenant::option('waiters_without_code') && ! Tenant::option('without_view_employee');
-            if ($codeRequired && (string) $waiter->code !== trim((string) ($data['waiterCode'] ?? ''))) {
+            // El código del mesero es opcional; si se ingresa, se verifica aquí contra el mesero
+            // elegido (el código no viaja al navegador).
+            $code = trim((string) ($data['waiterCode'] ?? ''));
+            $codeEnabled = ! Tenant::option('waiters_without_code') && ! Tenant::option('without_view_employee');
+            if ($codeEnabled && $code !== '' && (string) $waiter->code !== $code) {
                 throw new PosException('CÓDIGO DE MESERO ERRÓNEO, INTENTE NUEVAMENTE');
             }
 

@@ -51,14 +51,14 @@ class TableTest extends PosTestCase
         $this->assertSame('LA MESA YA ESTÁ OCUPADA', $this->open($this->table1, ['FLAN' => 1])['error']);
     }
 
-    public function test_with_code_required_validates_the_code_of_the_selected_waiter(): void
+    public function test_the_waiter_code_is_optional_but_validated_when_entered(): void
     {
         Restaurant::find(Tenant::id())->update(['options' => ['waiters_without_code' => false, 'without_view_employee' => false]]);
         $waiter = Staff::first();
         $waiter->update(['code' => '1111']);
         $ids = Product::where('product_name', 'FLAN')->pluck('id')->all();
-        $open = fn (string $code) => $this->ajax('post', 'pos.diningTables.open', [
-            'idTable' => $this->table1->id,
+        $open = fn (string $code, ?DiningTable $table = null) => $this->ajax('post', 'pos.diningTables.open', [
+            'idTable' => ($table ?? $this->table1)->id,
             'idWaiter' => $waiter->id,
             'waiterCode' => $code,
             'idProduct' => $ids,
@@ -71,6 +71,10 @@ class TableTest extends PosTestCase
 
         $this->assertSame(['error' => '', 'result' => 1], $open('1111'));
         $this->assertSame('S', $this->table1->fresh()->occupied);
+
+        // Sin código también se abre
+        $this->assertSame(['error' => '', 'result' => 1], $open('', $this->table2));
+        $this->assertSame('S', $this->table2->fresh()->occupied);
     }
 
     public function test_the_detail_uses_the_names_legacy_and_skips_the_closed(): void

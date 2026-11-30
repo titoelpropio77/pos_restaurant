@@ -391,7 +391,7 @@
                     <select id="openTableWaiter" class="form-control"></select>
                 </label>
                 <label class="pos-checkout-field" id="openTableCodeField">
-                    <span class="pos-label">Código del mesero</span>
+                    <span class="pos-label">Código del mesero <small class="text-muted">(opcional)</small></span>
                     <input type="password" inputmode="numeric" id="openTableCode" class="form-control" placeholder="Ingrese su código">
                 </label>
                 <div class="pos-checkout-field" id="openTablePeopleField">

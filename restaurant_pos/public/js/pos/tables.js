@@ -20,7 +20,7 @@
         return $('<div>').text(text == null ? '' : text).html();
     }
 
-    function codeRequired() {
+    function codeEnabled() {
         return window.waiters_no_code != 'waiters_no_code' && window.no_staff_view != 'no_staff_view';
     }
 
@@ -223,11 +223,18 @@
             $('#selectWaiterTables option').each(function () {
                 waiter.append($(this).clone());
             });
-            waiter.val($('#selectWaiterTables').val() || '0');
+            // Sin mesero elegido en la barra de mesas, se propone el primero de la lista
+            var current = $('#selectWaiterTables').val();
+            if (!current || current === '0') {
+                current = waiter.find('option').filter(function () {
+                    return this.value && this.value !== '0';
+                }).first().val() || '0';
+            }
+            waiter.val(current);
 
             $('#openTableNumber').text(window.numberTable);
             $('#openTableCode').val('');
-            $('#openTableCodeField').toggle(codeRequired());
+            $('#openTableCodeField').toggle(codeEnabled());
             $('#openTablePeopleField').toggle(!isDiningRoom());
             $('#openTableCustomerField').toggle(isDiningRoom());
             $('#openTablePeople').val(2);
@@ -252,11 +259,6 @@
                 $('#openTableWaiter').focus();
                 return;
             }
-            if (codeRequired() && code === '') {
-                alertify.error('INGRESE EL CÓDIGO DEL MESERO');
-                $('#openTableCode').focus();
-                return;
-            }
 
             $('#selectWaiterTables').val(waiter);
             window.idWaiter = waiter;
@@ -268,7 +270,7 @@
                 $('#btnOpenTable').prop('disabled', false);
                 if (opened) {
                     $('#ModalOpenTable').modal('hide');
-                } else if (codeRequired()) {
+                } else if (code !== '') {
                     $('#openTableCode').val('').focus();
                 }
             });
@@ -462,8 +464,6 @@
     $('#ModalOpenTable').on('shown.bs.modal', function () {
         if ($('#openTableWaiter').val() === '0') {
             $('#openTableWaiter').focus();
-        } else if (codeRequired()) {
-            $('#openTableCode').focus();
         } else {
             $('#btnOpenTable').focus();
         }

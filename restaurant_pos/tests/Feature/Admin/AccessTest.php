@@ -67,6 +67,29 @@ class AccessTest extends AdminTestCase
         $this->assertNotContains('pos.exchange_rate.change', $permissions);
     }
 
+    public function test_the_restaurant_manager_sells_closes_cash_and_manages_waiters(): void
+    {
+        $role = Role::findByName('restaurant_manager', 'web');
+        $cashier = Role::findByName('cashier', 'web');
+
+        // Todo lo del cajero (vender, abrir y cerrar caja) más el panel de caja y meseros
+        $this->assertEmpty($cashier->permissions->pluck('name')->diff($role->permissions->pluck('name')));
+        $this->assertFalse($role->hasPermissionTo('pos.exchange_rate.change'));
+
+        $manager = User::where('username', 'cajero')->first();
+        $manager->syncRoles('restaurant_manager');
+        $this->actingAs($manager);
+
+        $this->get(route('admin.catalogs.index', 'staff'))->assertOk();
+        $this->post(route('admin.catalogs.store', 'staff'), ['staff_name' => 'MESERO NUEVO', 'status' => 'ACTIVE'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('staff', ['staff_name' => 'MESERO NUEVO']);
+        $this->get(route('admin.cash_sessions.index'))->assertOk();
+
+        $this->get(route('admin.products.index'))->assertForbidden();
+        $this->get(route('admin.users.index'))->assertForbidden();
+        $this->get(route('admin.catalogs.index', 'categories'))->assertForbidden();
+    }
+
     public function test_a_catalog_requires_its_own_permission(): void
     {
         $role = Role::create(['name' => 'limited', 'label' => 'Limitado', 'guard_name' => 'web'])

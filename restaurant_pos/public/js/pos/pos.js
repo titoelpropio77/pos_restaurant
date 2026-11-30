@@ -216,10 +216,16 @@ function tableCard(t, state) {
         ' style="--waiter-color:' + esc(t.color || '#E8961C') + '"><span class="pos-table-number">' + esc(t.table_number) + '</span><span class="pos-table-meta">' + meta + '</span></button>';
 }
 
+var listTablesRequest = 0;// sólo se dibuja la respuesta de la última llamada (evita duplicados con doble clic)
+
 function listTables() {//lista todas las mensas
-    $('#divTable').empty();
-    $('#divTableEnabled').empty();
+    var request = ++listTablesRequest;
     $.get(ROUTES.diningTables, {idBranch:idBranch}, function (res) {
+        if (request !== listTablesRequest) {
+            return;
+        }
+        $('#divTable').empty();
+        $('#divTableEnabled').empty();
         var json = JSON.parse(res);
         var total=0;
         if (verifyError(json.error)) {

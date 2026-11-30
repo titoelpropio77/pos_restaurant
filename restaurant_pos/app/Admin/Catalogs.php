@@ -168,6 +168,27 @@ class Catalogs
                     'status' => ['Estado', 'select', 'required|in:ACTIVE,INACTIVE', $statuses],
                 ],
                 'delete' => 'status:DELETED',
+                'import' => [
+                    'columns' => ['mesa' => 'table_number', 'sucursal' => 'branch_id', 'orden' => 'order_number', 'estado' => 'status'],
+                    'defaults' => ['status' => 'ACTIVE'],
+                    'unique' => ['table_number', 'branch_id'],
+                    'existing' => fn (Builder $q) => $q->where('status', '<>', 'DELETED'),
+                    'help' => [
+                        'mesa' => 'Obligatorio: número o nombre, hasta 10 caracteres. Si la mesa ya existe en la sucursal, se actualizan sus otros datos (las celdas vacías no cambian).',
+                        'sucursal' => 'Obligatorio: nombre de una sucursal registrada.',
+                        'orden' => 'Opcional, número entero: posición de la mesa en el POS. Vacío: al final de la sucursal.',
+                        'estado' => 'Opcional: Activo o Inactivo (por defecto Activo).',
+                    ],
+                    'example' => function () use ($branches) {
+                        $branch = current($branches()) ?: 'CASA MATRIZ';
+
+                        return [
+                            ['1', $branch, 1, 'Activo'],
+                            ['2', $branch, 2, 'Activo'],
+                            ['TERRAZA 1', $branch, '', 'Activo'],
+                        ];
+                    },
+                ],
             ],
 
             'staff' => [

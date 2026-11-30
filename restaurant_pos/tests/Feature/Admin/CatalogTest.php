@@ -232,6 +232,47 @@ class CatalogTest extends AdminTestCase
         $this->assertSame('ACTIVE', $papa->status);
     }
 
+    public function test_bulk_imports_tables_per_branch(): void
+    {
+        $main = Branch::firstOrFail();
+        $north = Branch::create(['name' => 'NORTE', 'status' => 'ACTIVE']);
+        $existing = DiningTable::create(['table_number' => 'T1', 'branch_id' => $main->id, 'order_number' => 50, 'status' => 'ACTIVE']);
+        $deleted = DiningTable::create(['table_number' => 'T9', 'branch_id' => $main->id, 'order_number' => 60, 'status' => 'DELETED']);
+        $csv = "mesa,sucursal,orden,estado\nt1,{$main->name},,Inactivo\nT1,norte,,\nT2,NORTE,,\nT9,{$main->name},,\n";
+
+        $this->get(route('admin.catalogs.index', 'dining_tables'))->assertSee('Carga masiva');
+        $this->post(route('admin.catalogs.import', 'dining_tables'), ['file' => UploadedFile::fake()->createWithContent('mesas.csv', $csv)])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('ok');
+
+        // La misma mesa en la misma sucursal se actualiza; en otra sucursal es otra mesa
+        $existing->refresh();
+        $this->assertSame('INACTIVE', $existing->status);
+        $this->assertSame(50, (int) $existing->order_number);
+        $this->assertSame([1, 2], DiningTable::where('branch_id', $north->id)->orderBy('order_number')->pluck('order_number')->map(fn ($n) => (int) $n)->all());
+
+        // La mesa eliminada no se reactiva: se crea una nueva al final de su sucursal
+        $this->assertSame('DELETED', $deleted->fresh()->status);
+        $new = DiningTable::where('table_number', 'T9')->where('status', 'ACTIVE')->firstOrFail();
+        $this->assertSame(61, (int) $new->order_number);
+    }
+
+    public function test_tables_import_rejects_unknown_branches_and_repeated_rows(): void
+    {
+        $main = Branch::firstOrFail()->name;
+        $before = DiningTable::count();
+        $csv = "mesa,sucursal,orden,estado\nT1,{$main},,\nT2,NO EXISTE,,\nt1,{$main},,\n";
+
+        $this->post(route('admin.catalogs.import', 'dining_tables'), ['file' => UploadedFile::fake()->createWithContent('m.csv', $csv)])
+            ->assertSessionHasErrors('file');
+
+        $errors = implode("\n", session('errors')->get('file'));
+        $this->assertStringContainsString('Fila 3: sucursal «NO EXISTE» no existe', $errors);
+        $this->assertStringContainsString('Fila 4: «t1 / '.$main.'» está repetido en la fila 2.', $errors);
+        $this->assertSame($before, DiningTable::count());
+        $this->get(route('admin.catalogs.import.template', 'dining_tables'))->assertOk()->assertDownload('plantilla-dining_tables.xlsx');
+    }
+
     public function test_bulk_import_rejects_missing_columns_and_unreadable_files(): void
     {
         $this->post(route('admin.catalogs.import', 'categories'), ['file' => UploadedFile::fake()->createWithContent('c.csv', "nombre;color\nSOPAS;\n")])

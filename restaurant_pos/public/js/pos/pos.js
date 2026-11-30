@@ -264,7 +264,14 @@ function listTables() {//lista todas las mensas
 
 idButtonMenu="";
 auxButtonMenu="";
+// Evita que un doble click cargue dos veces los productos de la categoría.
+listProductLoading = false;
 function listProduct(id,button) {
+    if (listProductLoading) {
+        return;
+    }
+    listProductLoading = true;
+    $('#loading').css('display', 'block');
     if (button!=auxButtonMenu) {
      $(button).removeClass();
      $(button).addClass('clickMenuGroup');
@@ -342,6 +349,9 @@ function listProduct(id,button) {
 
     }).fail(function(xhr, ajaxOptions, thrownError){
         failErrors(xhr, ajaxOptions, thrownError);  
+    }).always(function () {
+        listProductLoading = false;
+        $('#loading').css('display', 'none');
     });
 
 }

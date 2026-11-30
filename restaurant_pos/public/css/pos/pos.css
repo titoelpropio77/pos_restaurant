@@ -1304,22 +1304,6 @@ body.pos-body-login .modal-backdrop.in { opacity: .15; }
 .pos-login-field input:focus { border-color: var(--pos-accent); background: #fff; }
 .pos-login-field input[readonly] { color: var(--pos-muted); }
 
-.pos-login-tc {
-    position: absolute;
-    right: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    padding: 6px 10px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--pos-accent-dark);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.pos-login-tc:hover { background: var(--pos-accent-soft); }
-
 .pos-login .pos-btn-invoice { height: 50px; font-size: 17px; margin-top: 6px; }
 
 /* ---------- Abrir mesa y cuenta compartida (tables.js) ---------- */

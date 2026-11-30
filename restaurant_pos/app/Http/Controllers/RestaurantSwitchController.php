@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Actions\Fortify\OpenPosSession;
 use App\Exceptions\PosException;
-use App\Support\PosContext;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +14,7 @@ use Illuminate\Http\Request;
  */
 class RestaurantSwitchController extends Controller
 {
-    public function __invoke(Request $request, OpenPosSession $opener, PosContext $pos): RedirectResponse
+    public function __invoke(Request $request, OpenPosSession $opener): RedirectResponse
     {
         $user = $request->user();
         $restaurantId = $request->integer('restaurant_id');
@@ -27,7 +26,7 @@ class RestaurantSwitchController extends Controller
 
         try {
             Tenant::use($restaurantId);
-            $opener->open($request, $user, $pos->exchangeRate());
+            $opener->open($user);
         } catch (PosException $e) {
             Tenant::use($previous);
             $request->session()->put('pos', $context);

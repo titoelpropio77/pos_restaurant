@@ -27,15 +27,6 @@
                     <input type="password" placeholder="Contraseña" name="password" id="password" autocomplete="current-password">
                 </div>
 
-                <span class="pos-label">Tipo de cambio (Bs por US$)</span>
-                <div class="pos-login-field">
-                    <i class="fa fa-usd"></i>
-                    <input type="text" value="{{ old('exchangeRate', number_format($exchangeRateCurrent ?: 6.96, 2, '.', '')) }}" readonly name="exchangeRate" id="loginExchangeRate">
-                    <button type="button" class="pos-login-tc" onclick="updateExchangeRate()" title="Un administrador debe escribir su usuario y contraseña arriba">
-                        <i class="fa fa-pencil"></i> Cambiar
-                    </button>
-                </div>
-
                 <button type="submit" id="btnSave" name="btnLogin" class="pos-btn-invoice">
                     <i class="fa fa-sign-in"></i> INGRESAR
                 </button>

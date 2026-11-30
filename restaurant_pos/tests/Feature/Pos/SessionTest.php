@@ -80,11 +80,25 @@ class SessionTest extends PosTestCase
         $this->ajax('get', 'pos.categories.index')->assertOk()->assertJson(['error' => 'Error Session']);
     }
 
-    public function test_only_a_admin_authorizes_change_the_type_of_change(): void
+    public function test_the_login_does_not_ask_for_the_exchange_rate(): void
     {
-        $this->postJson(route('pos.exchange-rate.authorize'), ['email' => 'admin@mesatek.local', 'password' => 'admin'])
-            ->assertJson(['result' => 'enabled']);
-        $this->postJson(route('pos.exchange-rate.authorize'), ['email' => 'cajero@mesatek.local', 'password' => 'cajero'])
-            ->assertJson(['result' => 'disabled']);
+        $this->get(route('pos.index'))->assertDontSee('name="exchangeRate"', false);
+
+        // Aunque el formulario envíe otro valor, se usa el del restaurante
+        $this->post('/login', ['email' => 'cajero@mesatek.local', 'password' => 'cajero', 'exchangeRate' => '99'])
+            ->assertRedirect(route('pos.index'));
+        $this->assertDatabaseHas('user_logins', ['username' => 'cajero', 'exchange_rate' => 6.96]);
+    }
+
+    public function test_a_half_finished_login_does_not_block_the_next_one(): void
+    {
+        // Autenticado sin POS preparado, como cuando el ingreso falla a mitad
+        $this->actingAs(User::where('email', 'cajero@mesatek.local')->firstOrFail());
+
+        $this->get(route('pos.index'))->assertViewHas('authenticated', false);
+        $this->assertGuest();
+
+        $this->post('/login', ['email' => 'cajero@mesatek.local', 'password' => 'cajero'])->assertRedirect(route('pos.index'));
+        $this->get(route('pos.index'))->assertViewHas('authenticated', true);
     }
 }

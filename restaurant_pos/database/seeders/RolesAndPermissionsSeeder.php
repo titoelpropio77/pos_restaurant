@@ -20,9 +20,6 @@ class RolesAndPermissionsSeeder extends Seeder
 {
     private const GUARD = 'web';
 
-    /** Sólo el partner: cambiar el tipo de cambio exige autorización de un dueño. */
-    private const NOT_FOR_CASHIER = ['pos.exchange_rate.change'];
-
     /** Además de los del cajero: el panel con los cierres de caja y los meseros (Personal). */
     private const MANAGER_EXTRA = [
         'panel.access',
@@ -36,7 +33,6 @@ class RolesAndPermissionsSeeder extends Seeder
     private const PERMISSIONS = [
         'Punto de venta' => [
             'pos.access' => 'Entrar al punto de venta',
-            'pos.exchange_rate.change' => 'Autorizar el cambio del tipo de cambio',
             'pos.branches.change' => 'Cambiar de sucursal',
             'pos.sales.create' => 'Registrar ventas',
             'pos.sales.view' => 'Ver el histórico de ventas',
@@ -138,10 +134,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $this->role('partner', 'Partner', 'Dueño del restaurante: administra su panel y sus cajeros')
             ->givePermissionTo($all);
 
-        $forCashier = array_values(array_diff(
-            array_filter($all, fn ($name) => str_starts_with($name, 'pos.')),
-            self::NOT_FOR_CASHIER,
-        ));
+        $forCashier = array_values(array_filter($all, fn ($name) => str_starts_with($name, 'pos.')));
 
         $this->seedRole(
             $this->role('restaurant_manager', 'Manejador de restaurante', 'Vende, hace el cierre de caja y administra los meseros'),

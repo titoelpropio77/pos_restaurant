@@ -130,11 +130,16 @@
                 <div class="tab-pane pos-pane" id="tab_4">
                     <div class="pos-pane-header">
                         <h4>Salón</h4>
+                        <div class="pos-table-search">
+                            <i class="fa fa-search"></i>
+                            <input type="search" id="searchTable" class="form-control" placeholder="Buscar mesa..." autocomplete="off">
+                        </div>
                         <select id="selectWaiterTables" class="form-control">
                             <option value="0">SELECCIONE EL MESERO</option>
                         </select>
                     </div>
                     <div id="divTable" class="pos-diningTables"></div>
+                    <p id="searchTableEmpty" class="pos-table-search-empty" style="display: none">No hay mesas que coincidan con la búsqueda.</p>
                     <p class="pos-hint"><i class="fa fa-info-circle"></i> Toque una mesa libre para abrirla (con los productos del ticket o vacía), u ocupada para agregar, ver el detalle o cobrar.</p>
                 </div>
 

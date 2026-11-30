@@ -211,7 +211,28 @@
         TableService.setPayment('CONTADO');
     }
 
+    /** Texto comparable: sin mayúsculas, tildes ni separadores ("Salón-3" → "salon3"). */
+    function searchText(text) {
+        return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s\-_.]+/g, '');
+    }
+
     var TableService = {
+        // ---------- Buscador ----------
+
+        /** Muestra sólo las mesas cuyo número o cliente contiene lo buscado. */
+        filter: function () {
+            var query = searchText($('#searchTable').val());
+            var cards = $('#divTable > .pos-table-card');
+            var visible = 0;
+
+            cards.each(function () {
+                var match = query === '' || searchText($(this).attr('numberTable') + ' ' + $(this).attr('tableLabel')).indexOf(query) !== -1;
+                $(this).toggle(match);
+                visible += match ? 1 : 0;
+            });
+            $('#searchTableEmpty').toggle(cards.length > 0 && visible === 0);
+        },
+
         // ---------- Apertura ----------
 
         /** Toque en una mesa libre: muestra el formulario de apertura. */
@@ -460,6 +481,14 @@
             });
         }
     };
+
+    $(document).on('input', '#searchTable', TableService.filter);
+    $(document).on('keydown', '#searchTable', function (e) {
+        if (e.key === 'Escape') {
+            $(this).val('');
+            TableService.filter();
+        }
+    });
 
     $('#ModalOpenTable').on('shown.bs.modal', function () {
         if ($('#openTableWaiter').val() === '0') {

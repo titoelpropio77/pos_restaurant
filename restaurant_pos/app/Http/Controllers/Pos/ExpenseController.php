@@ -73,7 +73,7 @@ class ExpenseController extends Controller
         $fromDrawer = (int) ($data['leftCashRegister'] ?? 1);
 
         $expense = DB::transaction(function () use ($request, $data, $hasInvoice, $fromDrawer) {
-            $cashSessionId = $this->cashSessions->forMovement($request->user(), $fromDrawer === 1);
+            $cashSessionId = $this->cashSessions->forMovement($fromDrawer === 1);
 
             $expense = Expense::create([
                 'branch_id' => $this->pos->branchId(),

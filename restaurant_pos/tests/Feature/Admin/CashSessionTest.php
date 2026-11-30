@@ -29,8 +29,6 @@ class CashSessionTest extends AdminTestCase
     {
         $session = $this->openSession();
 
-        $this->post(route('admin.cash_sessions.close', $session), ['counted_cash' => 40])->assertSessionHasErrors('notes');
-
         $this->post(route('admin.cash_sessions.close', $session), ['counted_cash' => 40, 'notes' => 'Olvidada'])
             ->assertSessionHas('ok');
 
@@ -53,5 +51,17 @@ class CashSessionTest extends AdminTestCase
 
         $this->post(route('admin.sales.void', $sale))->assertSessionHas('error', 'NO SE PUEDE MODIFICAR UNA VENTA DE UNA CAJA CERRADA');
         $this->assertSame('ACTIVE', $sale->fresh()->status);
+    }
+
+    public function test_the_reason_is_optional(): void
+    {
+        $session = $this->openSession();
+
+        $this->post(route('admin.cash_sessions.close', $session), ['counted_cash' => 50, 'notes' => ''])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('ok');
+
+        $this->assertSame(CashSession::CLOSED, $session->fresh()->status);
+        $this->assertNull($session->fresh()->notes);
     }
 }

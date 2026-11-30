@@ -21,7 +21,7 @@ class BillingYReportsTest extends AdminTestCase
         $pos->start($this->admin->pointOfSale()->with('branch')->first(), 6.96);
         $product = Product::where('product_name', 'SILPANCHO')->first();
         $cashSessions = app(CashSessions::class);
-        $cashSessions->current($this->admin) ?? $cashSessions->open($this->admin, 0, $pos->branchId());
+        $cashSessions->current() ?? $cashSessions->open($this->admin, 0, $pos->branchId());
 
         return app(RegisterSale::class)->run([
             'idProduct' => [$product->id], 'quantity' => [2], 'subTotal' => [70], 'nameProduct' => ['SILPANCHO'],

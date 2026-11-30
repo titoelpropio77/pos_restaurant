@@ -38,7 +38,7 @@ class CashRegisterController extends Controller
         );
 
         $user = $request->user();
-        $session = $this->cashSessions->current($user);
+        $session = $this->cashSessions->current();
 
         if (! $session) {
             return PosResponse::error('NO HAY CAJA ABIERTA');

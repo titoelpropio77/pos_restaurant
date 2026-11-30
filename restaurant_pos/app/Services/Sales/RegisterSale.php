@@ -56,7 +56,7 @@ class RegisterSale
         }
 
         return DB::transaction(function () use ($data, $user, $branchId, $date, $time, $tax_id, $totalBs, $authorization) {
-            $cashSessionId = $this->cashSessions->forMovement($user);
+            $cashSessionId = $this->cashSessions->forMovement();
 
             $customer = $this->customer(
                 $data['nameCustomer'] ?? 'SIN NOMBRE',

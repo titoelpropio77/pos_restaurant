@@ -8,33 +8,36 @@ use App\Models\InvoiceSequence;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\User;
+use App\Support\PosContext;
 use App\Support\Tenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Apertura y cierre de caja por punto de venta. Sólo se exige si el restaurante tiene activa
- * la opción daily_close; sin ella el POS trabaja sin sesiones de caja.
+ * Apertura y cierre de caja por sucursal: todos los cajeros de la sucursal venden en la misma caja
+ * y se cierra una sola vez. Sólo se exige si el restaurante tiene activa la opción daily_close;
+ * sin ella el POS trabaja sin sesiones de caja.
  */
 class CashSessions
 {
     public const NOT_OPEN = 'DEBE ABRIR CAJA';
 
-    public function __construct(private CashCount $cashCount) {}
+    public function __construct(private CashCount $cashCount, private PosContext $pos) {}
 
     public function enabled(): bool
     {
         return (bool) (Tenant::options()['daily_close'] ?? false);
     }
 
-    /** Caja abierta del punto de venta del usuario. */
-    public function current(User $user): ?CashSession
+    /** Caja abierta de la sucursal; por defecto, la sucursal en la que trabaja el POS. */
+    public function current(?int $branchId = null): ?CashSession
     {
-        $pointOfSaleId = $user->pointOfSale()->value('id');
+        $branchId ??= $this->pos->branchId();
 
-        return $pointOfSaleId ? CashSession::open()->where('point_of_sale_id', $pointOfSaleId)->first() : null;
+        return $branchId ? CashSession::open()->where('branch_id', $branchId)->first() : null;
     }
 
+    /** Abre la caja de la sucursal; point_of_sale_id registra desde qué punto de venta se abrió. */
     public function open(User $user, float $amount, int $branchId): CashSession
     {
         $pointOfSale = $user->pointOfSale()->first();
@@ -43,7 +46,7 @@ class CashSessions
             throw new PosException('EL USUARIO NO TIENE UN PUNTO DE VENTA ASIGNADO');
         }
 
-        if ($this->current($user)) {
+        if ($this->current($branchId)) {
             throw new PosException('LA CAJA YA ESTÁ ABIERTA');
         }
 
@@ -62,20 +65,20 @@ class CashSessions
     }
 
     /**
-     * Caja a la que se asigna un movimiento. Debe llamarse dentro de la transacción que lo
-     * registra: el bloqueo compartido hace que un cierre en curso espere a que termine.
+     * Caja (de la sucursal de trabajo) a la que se asigna un movimiento. Debe llamarse dentro de
+     * la transacción que lo registra: el bloqueo compartido hace que un cierre en curso espere.
      *
      * @param  bool  $required  false si el movimiento no toca el efectivo de la caja
      */
-    public function forMovement(User $user, bool $required = true): ?int
+    public function forMovement(bool $required = true): ?int
     {
         if (! $this->enabled()) {
             return null;
         }
 
-        $pointOfSaleId = $user->pointOfSale()->value('id');
-        $session = $pointOfSaleId
-            ? CashSession::open()->where('point_of_sale_id', $pointOfSaleId)->sharedLock()->first()
+        $branchId = $this->pos->branchId();
+        $session = $branchId
+            ? CashSession::open()->where('branch_id', $branchId)->sharedLock()->first()
             : null;
 
         if (! $session && $required) {
@@ -137,10 +140,8 @@ class CashSessions
             SaleItem::whereIn('sale_id', (clone $sales)->select('id'))->update(['closed' => 'S']);
             $sales->update(['closed' => 'S']);
 
-            // La orden del día es de la sucursal: se reinicia cuando cierra su última caja
-            if (! CashSession::open()->where('branch_id', $session->branch_id)->exists()) {
-                InvoiceSequence::where('branch_id', $session->branch_id)->update(['daily_order' => 0]);
-            }
+            // La orden del día es de la sucursal: se reinicia con el cierre de su caja
+            InvoiceSequence::where('branch_id', $session->branch_id)->update(['daily_order' => 0]);
 
             return $session;
         });

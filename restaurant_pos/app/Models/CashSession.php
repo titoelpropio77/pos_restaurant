@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Sesión de caja de un punto de venta: del monto inicial al efectivo contado al cerrar.
+ * Sesión de caja de una sucursal: del monto inicial al efectivo contado al cerrar. Hay una sola
+ * abierta por sucursal; point_of_sale_id es el punto de venta desde el que se abrió.
  */
 class CashSession extends Model
 {

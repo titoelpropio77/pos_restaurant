@@ -8,11 +8,12 @@ use Illuminate\Database\Seeder;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Permisos del guard web y roles de los restaurantes: partner (dueño) y cashier (cajero).
+ * Permisos del guard web y roles de los restaurantes: partner (dueño), restaurant_manager
+ * (manejador: cajero que además cierra caja y administra los meseros) y cashier (cajero).
  *
  * Corre en cada arranque del contenedor: agrega lo que falte sin pisar lo editado desde la app
- * admin. Partner recibe siempre todos; cashier recibe los suyos al crearse y, después, sólo los
- * permisos del POS que aparezcan nuevos, para no devolverle lo que le hayan quitado.
+ * admin. Partner recibe siempre todos; manejador y cajero reciben los suyos al crearse y, después,
+ * sólo los permisos del POS que aparezcan nuevos, para no devolverles lo que les hayan quitado.
  * Los permisos del guard admin los siembra la app admin.
  */
 class RolesAndPermissionsSeeder extends Seeder
@@ -21,6 +22,16 @@ class RolesAndPermissionsSeeder extends Seeder
 
     /** Sólo el partner: cambiar el tipo de cambio exige autorización de un dueño. */
     private const NOT_FOR_CASHIER = ['pos.exchange_rate.change'];
+
+    /** Además de los del cajero: el panel con los cierres de caja y los meseros (Personal). */
+    private const MANAGER_EXTRA = [
+        'panel.access',
+        'cash_sessions.view',
+        'cash_sessions.close',
+        'catalogs.staff.view',
+        'catalogs.staff.create',
+        'catalogs.staff.update',
+    ];
 
     private const PERMISSIONS = [
         'Punto de venta' => [
@@ -127,18 +138,17 @@ class RolesAndPermissionsSeeder extends Seeder
         $this->role('partner', 'Partner', 'Dueño del restaurante: administra su panel y sus cajeros')
             ->givePermissionTo($all);
 
-        $cashier = $this->role('cashier', 'Cajero', 'Vende en el punto de venta');
-
         $forCashier = array_values(array_diff(
             array_filter($all, fn ($name) => str_starts_with($name, 'pos.')),
             self::NOT_FOR_CASHIER,
         ));
 
-        if ($cashier->wasRecentlyCreated) {
-            $cashier->syncPermissions($forCashier);
-        } else {
-            $cashier->givePermissionTo(array_intersect($forCashier, $new));
-        }
+        $this->seedRole(
+            $this->role('restaurant_manager', 'Manejador de restaurante', 'Vende, hace el cierre de caja y administra los meseros'),
+            [...$forCashier, ...self::MANAGER_EXTRA],
+            $new,
+        );
+        $this->seedRole($this->role('cashier', 'Cajero', 'Vende en el punto de venta'), $forCashier, $new);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
@@ -161,6 +171,16 @@ class RolesAndPermissionsSeeder extends Seeder
         }
 
         return $permissions;
+    }
+
+    /** Al crearse recibe todos sus permisos; después sólo los nuevos que le correspondan. */
+    private function seedRole(Role $role, array $permissions, array $new): void
+    {
+        if ($role->wasRecentlyCreated) {
+            $role->syncPermissions($permissions);
+        } else {
+            $role->givePermissionTo(array_values(array_intersect($permissions, $new)));
+        }
     }
 
     private function role(string $name, string $label, string $description): Role

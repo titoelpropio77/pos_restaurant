@@ -49,11 +49,11 @@ class Restaurant extends Model
         '#14213D' => 'Azul noche',
     ];
 
-    protected $fillable = ['name', 'tax_id', 'phone', 'address', 'email', 'web', 'activity', 'status', 'options', 'logo', 'background_color'];
+    protected $fillable = ['name', 'tax_id', 'phone', 'address', 'email', 'web', 'activity', 'status', 'options', 'logo', 'background_color', 'exchange_rate'];
 
     protected function casts(): array
     {
-        return ['options' => 'array'];
+        return ['options' => 'array', 'exchange_rate' => 'decimal:2'];
     }
 
     public function branches(): HasMany

@@ -31,6 +31,7 @@ class AccessTest extends AdminTestCase
 
     public function test_the_pos_shows_the_access_to_panel_only_to_admin(): void
     {
+        auth()->logout();
         $this->post('/login', ['email' => 'admin@mesatek.local', 'password' => 'admin', 'exchangeRate' => '6.96']);
         $this->get('/')->assertSee(route('admin.dashboard'), false);
 
@@ -64,7 +65,6 @@ class AccessTest extends AdminTestCase
 
         $this->assertNotEmpty($permissions);
         $this->assertTrue($permissions->every(fn ($name) => str_starts_with($name, 'pos.')));
-        $this->assertNotContains('pos.exchange_rate.change', $permissions);
     }
 
     public function test_the_restaurant_manager_sells_closes_cash_and_manages_waiters(): void
@@ -74,7 +74,6 @@ class AccessTest extends AdminTestCase
 
         // Todo lo del cajero (vender, abrir y cerrar caja) más el panel de caja y meseros
         $this->assertEmpty($cashier->permissions->pluck('name')->diff($role->permissions->pluck('name')));
-        $this->assertFalse($role->hasPermissionTo('pos.exchange_rate.change'));
 
         $manager = User::where('username', 'cajero')->first();
         $manager->syncRoles('restaurant_manager');
@@ -123,8 +122,8 @@ class AccessTest extends AdminTestCase
     public function test_every_route_requires_a_seeded_permission(): void
     {
         $seeded = Permission::where('guard_name', 'web')->pluck('name')->all();
-        // La pantalla del POS es pública (muestra el ingreso) y el tipo de cambio se autoriza con contraseña
-        $public = ['pos.index', 'pos.exchange-rate.authorize'];
+        // La pantalla del POS es pública (muestra el ingreso)
+        $public = ['pos.index'];
 
         foreach (app('router')->getRoutes() as $route) {
             $name = (string) $route->getName();

@@ -360,19 +360,6 @@
     if (dining_room == "dining_room") {
         $('#aTables').text("Atención");
     }
-    // Un administrador habilita la edición del tipo de cambio en la pantalla de ingreso
-    function updateExchangeRate() {
-        $.post(ROUTES.authorizeExchangeRate, {email: $('#email').val(), password: $('#password').val()}, function (res) {
-            var json = JSON.parse(res);
-            if (json.result == "enabled") {
-                $('#loginExchangeRate').attr('readonly', false);
-                alertify.success("AHORA PUEDE CAMBIAR EL TIPO DE CAMBIO");
-            } else {
-                alertify.error("NO HABILITADO PARA CAMBIAR EL TIPO DE CAMBIO");
-                $('#loginExchangeRate').attr('readonly', true);
-            }
-        });
-    }
     if (dailyClose == "nocierreDaily") {
         $('#btnDailyClose').css('display', 'none');
     }

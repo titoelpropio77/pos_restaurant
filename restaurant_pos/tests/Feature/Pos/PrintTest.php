@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\Sale;
 use App\Models\Staff;
+use App\Models\TableOrder;
 use App\Support\AmountInWords;
 
 /**
@@ -77,6 +78,29 @@ class PrintTest extends PosTestCase
             ->assertSee('ADICIONAL')
             ->assertSee('PIQUE MACHO')
             ->assertDontSee('SILPANCHO');
+    }
+
+    public function test_the_table_order_skips_previous_openings_and_transferred_items(): void
+    {
+        // Una apertura anterior de la mesa, anulada: su comanda también era la N° 1
+        $first = $this->open(['SILPANCHO' => 1]);
+        $this->ajax('post', 'pos.diningTables.void', ['idTable' => $this->table->id, 'saleDate' => today()->toDateString()])
+            ->assertJsonPath('error', '');
+
+        $ticket = $this->open(['PIQUE MACHO' => 1, 'SAJTA DE POLLO' => 1]);
+        $this->assertSame($first, $ticket);
+
+        // La sajta se traspasa completa a otra mesa: aquí queda con cantidad 0
+        $sajta = TableOrder::where('dining_table_id', $this->table->id)->where('product_name', 'SAJTA DE POLLO')->sole();
+        $this->ajax('post', 'pos.diningTables.transfer', [
+            'idTableDecrease' => $this->table->id, 'idTableTransfer' => DiningTable::where('id', '<>', $this->table->id)->value('id'),
+            'idItem' => [$sajta->id], 'quantity' => [1], 'date' => today()->toDateString(), 'enableTable' => 0,
+        ])->assertJsonPath('error', '');
+
+        $this->get(route('pos.print.table-order', ['table' => $this->table->id, 'ticket' => $ticket, 'date' => today()->toDateString()]))
+            ->assertSee('PIQUE MACHO')
+            ->assertDontSee('SILPANCHO')
+            ->assertDontSee('SAJTA DE POLLO');
     }
 
     public function test_one_sheet_per_station(): void

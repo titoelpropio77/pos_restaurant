@@ -33,11 +33,6 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         Fortify::authenticateThrough(fn () => [
-            function (Request $request, $next) {
-                $request->validate(['exchangeRate' => ['required', 'numeric', 'gt:0']]);
-
-                return $next($request);
-            },
             EnsureLoginIsNotThrottled::class,
             AttemptToAuthenticate::class,
             OpenPosSession::class,

@@ -31,10 +31,14 @@ class OrderTickets
      */
     public function tableOrder(DiningTable $table, int $ticket, string $date): array
     {
+        // Sólo los ítems vigentes: la numeración de comandas vuelve a 1 cada vez que se abre la mesa,
+        // así que el mismo número puede tener ítems ya cobrados o anulados de una apertura anterior,
+        // y los traspasados a otra mesa quedan con cantidad 0
         $items = TableOrder::where('dining_table_id', $table->id)
             ->where('order_number', $ticket)
             ->where('sale_date', $date)
-            ->whereRaw("coalesce(item_deleted, '') = ''")
+            ->pending()
+            ->where('quantity', '<>', 0)
             ->orderBy('item')
             ->get();
 

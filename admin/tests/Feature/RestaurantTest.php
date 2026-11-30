@@ -294,6 +294,7 @@ class RestaurantTest extends AdminTestCase
 
         $this->assertSame($hash, $owner->fresh()->password);
     }
+
     public function test_saves_the_logo_and_keeps_it_when_editing_without_a_new_file(): void
     {
         $restaurant = $this->create(['logo' => UploadedFile::fake()->image('logo.png', 200, 200)]);
@@ -331,5 +332,23 @@ class RestaurantTest extends AdminTestCase
 
         $this->put(route('restaurants.update', $restaurant), ['name' => 'La Paceña', 'status' => 'ACTIVE', 'partners' => $partners, 'background_color' => ''])->assertSessionHasNoErrors();
         $this->assertNull($restaurant->fresh()->background_color);
+    }
+
+    public function test_the_exchange_rate_is_set_per_restaurant(): void
+    {
+        $restaurant = $this->create();
+        $this->assertEquals(6.96, $restaurant->fresh()->exchange_rate);
+        $partners = $restaurant->partners->pluck('id')->all();
+        $data = ['name' => $restaurant->name, 'status' => 'ACTIVE', 'partners' => $partners];
+
+        $this->put(route('restaurants.update', $restaurant), $data + ['exchange_rate' => '7.10'])->assertSessionHasNoErrors();
+        $this->assertEquals(7.10, $restaurant->fresh()->exchange_rate);
+
+        // Sin el campo se conserva; un valor inválido se rechaza
+        $this->put(route('restaurants.update', $restaurant), $data)->assertSessionHasNoErrors();
+        $this->assertEquals(7.10, $restaurant->fresh()->exchange_rate);
+        $this->put(route('restaurants.update', $restaurant), $data + ['exchange_rate' => '0'])->assertSessionHasErrors('exchange_rate');
+
+        $this->get(route('restaurants.show', $restaurant))->assertSee('7.10 Bs por US$');
     }
 }

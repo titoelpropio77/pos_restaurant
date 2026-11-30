@@ -16,7 +16,9 @@
                 <x-field name="email" label="Correo" type="email" :value="$restaurant->email" />
                 <x-field name="phone" label="Teléfono" :value="$restaurant->phone" />
                 <x-field name="status" label="Estado" type="select" :options="['ACTIVE' => 'Activo', 'INACTIVE' => 'Inactivo']" :value="$restaurant->status" />
-                <x-field name="address" label="Dirección" :value="$restaurant->address" class="sm:col-span-3" />
+                <x-field name="address" label="Dirección" :value="$restaurant->address" class="sm:col-span-2" />
+                <x-field name="exchange_rate" label="Tipo de cambio (Bs por US$)" type="decimal" :value="$restaurant->exchange_rate ?? '6.96'" required
+                         help="Lo usa el POS para los montos en dólares. Rige desde el próximo ingreso de cada cajero." />
             </div>
         </section>
 

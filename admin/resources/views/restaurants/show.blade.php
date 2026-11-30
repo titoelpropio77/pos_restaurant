@@ -33,7 +33,7 @@
                 </div>
             @endif
             <dl class="space-y-2 text-sm">
-                @foreach (['NIT' => $restaurant->tax_id, 'Propietarios' => $restaurant->partners->pluck('name')->join(', '), 'Correo' => $restaurant->email, 'Teléfono' => $restaurant->phone, 'Dirección' => $restaurant->address, 'Actividad' => $restaurant->activity] as $k => $v)
+                @foreach (['NIT' => $restaurant->tax_id, 'Propietarios' => $restaurant->partners->pluck('name')->join(', '), 'Correo' => $restaurant->email, 'Teléfono' => $restaurant->phone, 'Dirección' => $restaurant->address, 'Actividad' => $restaurant->activity, 'Tipo de cambio' => $restaurant->exchange_rate ? $restaurant->exchange_rate.' Bs por US$' : null] as $k => $v)
                     <div class="flex justify-between gap-3"><dt class="text-muted">{{ $k }}</dt><dd class="text-right font-medium">{{ $v ?: '—' }}</dd></div>
                 @endforeach
             </dl>

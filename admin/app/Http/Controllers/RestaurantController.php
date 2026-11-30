@@ -143,10 +143,12 @@ class RestaurantController extends Controller
             'logo' => ['nullable', 'image', 'mimes:'.implode(',', Restaurant::LOGO_MIMES), 'max:'.Restaurant::LOGO_MAX_KB],
             'remove_logo' => ['boolean'],
             'background_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'exchange_rate' => ['nullable', 'numeric', 'gt:0', 'max:9999999.99'],
         ], [
             'background_color.regex' => 'El fondo de la tienda debe ser un color como #FAF7F2.',
         ], [
             'background_color' => 'fondo de la tienda',
+            'exchange_rate' => 'tipo de cambio',
         ]);
     }
 
@@ -161,6 +163,11 @@ class RestaurantController extends Controller
             'options' => $options,
             'background_color' => isset($data['background_color']) ? mb_strtoupper($data['background_color']) : null,
         ] + collect($data)->only(['tax_id', 'email', 'phone', 'address', 'activity', 'web', 'status'])->all();
+
+        // Sin tipo de cambio se conserva el actual (al crear, el 6.96 por defecto de la columna)
+        if (isset($data['exchange_rate'])) {
+            $restaurant['exchange_rate'] = $data['exchange_rate'];
+        }
 
         // Sin archivo nuevo el logo actual se conserva, salvo que se pida quitarlo
         if ($request->hasFile('logo')) {

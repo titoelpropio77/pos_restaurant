@@ -3,7 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Exceptions\PosException;
-use App\Http\Controllers\Pos\SessionController;
+use App\Models\Restaurant;
 use App\Models\User;
 use App\Models\UserLogin;
 use App\Support\PosContext;
@@ -35,7 +35,7 @@ class OpenPosSession
 
             // Hasta aquí la petición era de invitado: recién ahora se conoce el restaurante
             Tenant::use($user->preferredRestaurantId($restaurants));
-            $this->open($request, $user, (float) $request->input('exchangeRate'));
+            $this->open($user);
             $request->session()->put(Tenant::SESSION_KEY, Tenant::id());
         } catch (PosException $e) {
             Auth::logout();
@@ -47,7 +47,7 @@ class OpenPosSession
     }
 
     /** Abre la caja en el restaurante actual. También se usa al cambiar de restaurante. */
-    public function open(Request $request, User $user, float $sentExchangeRate): void
+    public function open(User $user): void
     {
         $pointOfSale = $user->pointOfSale()->with('branch')->first();
 
@@ -62,7 +62,8 @@ class OpenPosSession
             throw new PosException($error);
         }
 
-        $exchangeRate = $this->exchangeRate($request, $sentExchangeRate);
+        // El tipo de cambio es del restaurante (se edita en el sistema administrador)
+        $exchangeRate = (float) Restaurant::whereKey(Tenant::id())->value('exchange_rate');
 
         DB::transaction(function () use ($user, $exchangeRate, $pointOfSale) {
             UserLogin::create([
@@ -77,19 +78,5 @@ class OpenPosSession
             // Trabaja en la sucursal de su punto de venta, con la caja de esa sucursal
             $this->pos->start($pointOfSale, $exchangeRate);
         });
-    }
-
-    /**
-     * La pantalla de ingreso no sabe de qué restaurante es el usuario, así que no puede mostrar
-     * su tipo de cambio: se conserva el último del restaurante salvo que un administrador
-     * suyo haya autorizado cambiarlo.
-     */
-    private function exchangeRate(Request $request, float $sent): float
-    {
-        if (in_array(Tenant::id(), (array) $request->session()->pull(SessionController::EXCHANGE_RATE_AUTHORIZED), true)) {
-            return $sent;
-        }
-
-        return (float) UserLogin::latest('id')->value('exchange_rate') ?: $sent;
     }
 }

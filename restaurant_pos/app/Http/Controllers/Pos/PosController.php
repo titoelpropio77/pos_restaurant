@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Pos;
 
 use App\Http\Controllers\Controller;
-use App\Models\UserLogin;
 use App\Services\CashRegister\CashSessions;
 use App\Support\PosContext;
 use App\Support\Tenant;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -15,8 +15,16 @@ use Illuminate\View\View;
  */
 class PosController extends Controller
 {
-    public function index(PosContext $pos, CashSessions $cashSessions): View
+    public function index(Request $request, PosContext $pos, CashSessions $cashSessions): View
     {
+        // Autenticado pero sin POS preparado (el ingreso falló a mitad): se cierra esa sesión, porque
+        // si no la ruta de ingreso lo trataría como ya ingresado y el formulario no haría nada
+        if (Auth::check() && ! $pos->active()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
         $authenticated = Auth::check() && $pos->active();
 
         return view('pos.index', [
@@ -25,7 +33,6 @@ class PosController extends Controller
             'pos' => $pos,
             'options' => Tenant::options(),
             'mustOpenCash' => $authenticated && $cashSessions->enabled() && ! $cashSessions->current(),
-            'exchangeRateCurrent' => (float) UserLogin::latest('id')->value('exchange_rate'),
             'routes' => $this->routes(),
         ]);
     }
@@ -36,7 +43,6 @@ class PosController extends Controller
     private function routes(): array
     {
         return array_map(fn (string $name) => route($name, absolute: false), [
-            'authorizeExchangeRate' => 'pos.exchange-rate.authorize',
             'branches' => 'pos.branches.index',
             'changeBranch' => 'pos.branches.change',
             'printBranch' => 'pos.branch.print',

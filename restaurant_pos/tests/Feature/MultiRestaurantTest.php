@@ -14,8 +14,8 @@ use App\Models\Restaurant;
 use App\Models\Role;
 use App\Models\Sale;
 use App\Models\User;
-use App\Models\UserLogin;
 use App\Models\Warehouse;
+use App\Support\PosContext;
 use App\Support\Tenant;
 use Database\Seeders\BaseDataSeeder;
 use Database\Seeders\DemoSeeder;
@@ -215,27 +215,17 @@ class MultiRestaurantTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_each_restaurant_keeps_its_type_of_change(): void
+    public function test_each_restaurant_uses_its_own_exchange_rate(): void
     {
-        Tenant::use($this->other->id);
-        UserLogin::create(['username' => 'dueno2', 'login_date' => today(), 'exchange_rate' => 7.50]);
-        Tenant::use($this->main->id);
+        $this->other->update(['exchange_rate' => 7.50]);
 
-        // Sin autorización no cambia, aunque el formulario envíe otro valor
-        $this->post('/login', ['email' => 'dueno2@mesatek.local', 'password' => 'clave', 'exchangeRate' => '6.96']);
+        $this->post('/login', ['email' => 'dueno2@mesatek.local', 'password' => 'clave']);
         $this->assertDatabaseHas('user_logins', ['username' => 'dueno2', 'exchange_rate' => 7.50, 'restaurant_id' => $this->other->id]);
+        $this->assertEquals(7.50, app(PosContext::class)->exchangeRate());
         $this->post('/logout');
 
-        // Autorizado por un administrador de otro restaurante tampoco
-        $this->postJson(route('pos.exchange-rate.authorize'), ['email' => 'admin@mesatek.local', 'password' => 'admin']);
-        $this->post('/login', ['email' => 'dueno2@mesatek.local', 'password' => 'clave', 'exchangeRate' => '8']);
-        $this->assertDatabaseMissing('user_logins', ['username' => 'dueno2', 'exchange_rate' => 8]);
-        $this->post('/logout');
-
-        // Autorizado por el suyo, sí
-        $this->postJson(route('pos.exchange-rate.authorize'), ['email' => 'dueno2@mesatek.local', 'password' => 'clave']);
-        $this->post('/login', ['email' => 'dueno2@mesatek.local', 'password' => 'clave', 'exchangeRate' => '8']);
-        $this->assertDatabaseHas('user_logins', ['username' => 'dueno2', 'exchange_rate' => 8]);
+        $this->post('/login', ['email' => 'cajero@mesatek.local', 'password' => 'cajero']);
+        $this->assertDatabaseHas('user_logins', ['username' => 'cajero', 'exchange_rate' => 6.96, 'restaurant_id' => $this->main->id]);
     }
 
     public function test_a_restaurant_has_a_only_main_branch(): void

@@ -26,13 +26,19 @@ abstract class AdminTestCase extends TestCase
         $this->actingAs($this->super);
     }
 
-    /** En producción los siembra restaurant_pos, cuyo seeder no está en esta app. */
+    /**
+     * En producción los siembra restaurant_pos, cuyo seeder no está en esta app. Algunas de sus
+     * migraciones ya crean permisos y roles (p. ej. restaurant_manager), así que se reutilizan.
+     */
     private function seedRestaurantRoles(): void
     {
-        $access = Permission::create(['name' => 'panel.access', 'guard_name' => 'web', 'label' => 'Entrar al panel', 'module' => 'Panel', 'is_protected' => true]);
+        $access = Permission::firstOrCreate(
+            ['name' => 'panel.access', 'guard_name' => 'web'],
+            ['label' => 'Entrar al panel', 'module' => 'Panel', 'is_protected' => true],
+        );
 
-        Role::create(['name' => Role::PARTNER, 'guard_name' => 'web', 'label' => 'Partner', 'is_protected' => true])->givePermissionTo($access);
-        Role::create(['name' => 'cashier', 'guard_name' => 'web', 'label' => 'Cajero', 'is_protected' => true]);
+        Role::firstOrCreate(['name' => Role::PARTNER, 'guard_name' => 'web'], ['label' => 'Partner', 'is_protected' => true])->givePermissionTo($access);
+        Role::firstOrCreate(['name' => 'cashier', 'guard_name' => 'web'], ['label' => 'Cajero', 'is_protected' => true]);
     }
 
     /** Rol limitado para probar que los permisos se respetan. */

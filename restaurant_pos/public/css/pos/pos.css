@@ -292,6 +292,12 @@ body.pos-body-login .pos-app { display: none; }
 .pos-pane-header h4 { margin: 0; font-weight: 700; }
 .pos-pane-header select { max-width: 280px; }
 
+/* Buscador de mesas (filtra las tarjetas en el navegador) */
+.pos-table-search { position: relative; flex: 1; max-width: 320px; margin-left: auto; }
+.pos-table-search .fa { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--pos-muted); pointer-events: none; }
+.pos-table-search input { padding-left: 34px; }
+.pos-table-search-empty { padding: 24px 0; text-align: center; color: var(--pos-muted); }
+
 /* ---------- Categorías (botones generados por el JS) ---------- */
 .pos-categories {
     display: flex;
@@ -1477,6 +1483,7 @@ body.pos-body-login .modal-backdrop.in { opacity: .15; }
     .pos-pane { padding: 12px; }
     .pos-pane-header { flex-wrap: wrap; }
     .pos-pane-header select { flex: 1; min-width: 0; max-width: none; }
+    .pos-table-search { flex-basis: 100%; max-width: none; order: 3; }
     .pos-workspace { height: 62vh; }
     .pos-diningTables { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
     .pos-diningTables > button { height: 72px !important; }

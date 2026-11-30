@@ -257,6 +257,7 @@ function listTables() {//lista todas las mensas
 
         }
         $('#spanQtyTable').text(total);
+        if (window.TableService) { TableService.filter(); }
     }).fail(function(xhr, ajaxOptions, thrownError){
         failErrors(xhr, ajaxOptions, thrownError);  
     });
@@ -2108,6 +2109,8 @@ function transferItemTable(button) {
             $('#ModalTableItem').modal('hide');
             listTables();
 
+        }).fail(function (xhr, ajaxOptions, thrownError) {
+            failErrors(xhr, ajaxOptions, thrownError);
         });
 }
 function increaseProductTable(idTable, numberTable) {

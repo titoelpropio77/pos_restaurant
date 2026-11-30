@@ -20,7 +20,7 @@
         return $('<div>').text(text == null ? '' : text).html();
     }
 
-    function codeRequired() {
+    function codeEnabled() {
         return window.waiters_no_code != 'waiters_no_code' && window.no_staff_view != 'no_staff_view';
     }
 
@@ -211,7 +211,28 @@
         TableService.setPayment('CONTADO');
     }
 
+    /** Texto comparable: sin mayúsculas, tildes ni separadores ("Salón-3" → "salon3"). */
+    function searchText(text) {
+        return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s\-_.]+/g, '');
+    }
+
     var TableService = {
+        // ---------- Buscador ----------
+
+        /** Muestra sólo las mesas cuyo número o cliente contiene lo buscado. */
+        filter: function () {
+            var query = searchText($('#searchTable').val());
+            var cards = $('#divTable > .pos-table-card');
+            var visible = 0;
+
+            cards.each(function () {
+                var match = query === '' || searchText($(this).attr('numberTable') + ' ' + $(this).attr('tableLabel')).indexOf(query) !== -1;
+                $(this).toggle(match);
+                visible += match ? 1 : 0;
+            });
+            $('#searchTableEmpty').toggle(cards.length > 0 && visible === 0);
+        },
+
         // ---------- Apertura ----------
 
         /** Toque en una mesa libre: muestra el formulario de apertura. */
@@ -223,11 +244,18 @@
             $('#selectWaiterTables option').each(function () {
                 waiter.append($(this).clone());
             });
-            waiter.val($('#selectWaiterTables').val() || '0');
+            // Sin mesero elegido en la barra de mesas, se propone el primero de la lista
+            var current = $('#selectWaiterTables').val();
+            if (!current || current === '0') {
+                current = waiter.find('option').filter(function () {
+                    return this.value && this.value !== '0';
+                }).first().val() || '0';
+            }
+            waiter.val(current);
 
             $('#openTableNumber').text(window.numberTable);
             $('#openTableCode').val('');
-            $('#openTableCodeField').toggle(codeRequired());
+            $('#openTableCodeField').toggle(codeEnabled());
             $('#openTablePeopleField').toggle(!isDiningRoom());
             $('#openTableCustomerField').toggle(isDiningRoom());
             $('#openTablePeople').val(2);
@@ -252,11 +280,6 @@
                 $('#openTableWaiter').focus();
                 return;
             }
-            if (codeRequired() && code === '') {
-                alertify.error('INGRESE EL CÓDIGO DEL MESERO');
-                $('#openTableCode').focus();
-                return;
-            }
 
             $('#selectWaiterTables').val(waiter);
             window.idWaiter = waiter;
@@ -268,7 +291,7 @@
                 $('#btnOpenTable').prop('disabled', false);
                 if (opened) {
                     $('#ModalOpenTable').modal('hide');
-                } else if (codeRequired()) {
+                } else if (code !== '') {
                     $('#openTableCode').val('').focus();
                 }
             });
@@ -459,11 +482,17 @@
         }
     };
 
+    $(document).on('input', '#searchTable', TableService.filter);
+    $(document).on('keydown', '#searchTable', function (e) {
+        if (e.key === 'Escape') {
+            $(this).val('');
+            TableService.filter();
+        }
+    });
+
     $('#ModalOpenTable').on('shown.bs.modal', function () {
         if ($('#openTableWaiter').val() === '0') {
             $('#openTableWaiter').focus();
-        } else if (codeRequired()) {
-            $('#openTableCode').focus();
         } else {
             $('#btnOpenTable').focus();
         }

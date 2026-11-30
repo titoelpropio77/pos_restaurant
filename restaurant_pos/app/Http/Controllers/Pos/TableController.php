@@ -122,7 +122,7 @@ class TableController extends Controller
     {
         $data = $request->validate([
             'idTableDecrease' => ['required', 'integer'],
-            'idTableTransfer' => ['required', 'integer', 'different:idMesaDisminuir'],
+            'idTableTransfer' => ['required', 'integer', 'different:idTableDecrease'],
             'idItem' => ['required', 'array'],
             'quantity' => ['required', 'array'],
             'date' => ['required', 'date'],

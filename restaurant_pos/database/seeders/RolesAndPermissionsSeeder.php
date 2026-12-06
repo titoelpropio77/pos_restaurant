@@ -95,6 +95,12 @@ class RolesAndPermissionsSeeder extends Seeder
             'billing.view' => 'Ver la facturación',
             'billing.update' => 'Editar la dosificación',
         ],
+        'Comandas' => [
+            'print_stations.view' => 'Ver las comandas (impresoras) y probar la impresión',
+            'print_stations.create' => 'Registrar comandas',
+            'print_stations.update' => 'Editar comandas',
+            'print_stations.delete' => 'Eliminar comandas',
+        ],
     ];
 
     /** Cada catálogo de App\Admin\Catalogs tiene ver, crear, editar y eliminar. */

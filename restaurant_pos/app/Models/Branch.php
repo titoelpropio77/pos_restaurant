@@ -33,6 +33,17 @@ class Branch extends Model
         return ['is_main' => 'boolean'];
     }
 
+    protected static function booted(): void
+    {
+        // Toda sucursal nace con su comanda Caja
+        static::created(fn (Branch $branch) => PrintStation::defaultFor($branch));
+    }
+
+    public function printStations(): HasMany
+    {
+        return $this->hasMany(PrintStation::class);
+    }
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

@@ -7,6 +7,8 @@ use App\Models\BranchProduct;
 use App\Models\Category;
 use App\Models\DiningTable;
 use App\Models\PointOfSale;
+use App\Models\PrintStation;
+use App\Models\PrintStationProduct;
 use App\Models\Product;
 use App\Models\ProductOption;
 use App\Models\RecipeItem;
@@ -41,6 +43,8 @@ class DemoSeeder extends Seeder
     {
         $branch = Branch::where('name', 'CASA MATRIZ')->firstOrFail();
         $warehouse = Warehouse::where('branch_id', $branch->id)->firstOrFail();
+        // Comanda de cocina: le llegan los PLATOS
+        $kitchen = PrintStation::firstOrCreate(['branch_id' => $branch->id, 'name' => 'Cocina'], ['mode' => 'browser', 'status' => 'ACTIVE']);
 
         $order_number = 0;
         foreach (self::MENU as $nameCategory => [$color, $products]) {
@@ -70,10 +74,12 @@ class DemoSeeder extends Seeder
                             'regular_price' => $price,
                             'start_time' => '00:00',
                             'end_time' => '00:00',
-                            'print_kitchen' => $nameCategory === 'PLATOS' ? 'x' : '',
                         ],
                     ),
                 );
+                if ($nameCategory === 'PLATOS') {
+                    PrintStationProduct::firstOrCreate(['print_station_id' => $kitchen->id, 'product_id' => $product->id]);
+                }
             }
         }
 

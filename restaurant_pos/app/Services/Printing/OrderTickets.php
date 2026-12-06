@@ -2,11 +2,11 @@
 
 namespace App\Services\Printing;
 
-use App\Http\Controllers\Admin\ProductController;
 use App\Models\BillingAuthorization;
 use App\Models\Branch;
-use App\Models\BranchProduct;
 use App\Models\DiningTable;
+use App\Models\PrintStation;
+use App\Models\PrintStationProduct;
 use App\Models\Sale;
 use App\Models\TableOrder;
 use App\Services\Tables\TableOrders;
@@ -17,8 +17,8 @@ use Illuminate\Support\Collection;
 /**
  * Datos de los tickets que el POS imprime en la ticketera USB de la caja desde el navegador.
  *
- * Comandas: una por estación (Cocina, Punto 1...) con los productos que la sucursal envía a esa estación;
- * los productos sin estación no se imprimen. Precuenta: el detalle con precios de una mesa abierta.
+ * Comandas: una por comanda registrada de la sucursal (Cocina, Barra...) con los productos asignados a ella;
+ * los productos sin comanda no se imprimen. Precuenta: el detalle con precios de una mesa abierta.
  */
 class OrderTickets
 {
@@ -27,9 +27,10 @@ class OrderTickets
     /**
      * Comanda de un pedido de mesa (los productos de una misma "comanda" enviada).
      *
-     * @return array{header: array, stations: array<string, Collection>}
+     * @param  int[]|null  $only  ids de las comandas a imprimir (null: todas)
+     * @return array{header: array, stations: array<int, array{station: PrintStation, items: Collection}>}
      */
-    public function tableOrder(DiningTable $table, int $ticket, string $date): array
+    public function tableOrder(DiningTable $table, int $ticket, string $date, ?array $only = null): array
     {
         // Sólo los ítems vigentes: la numeración de comandas vuelve a 1 cada vez que se abre la mesa,
         // así que el mismo número puede tener ítems ya cobrados o anulados de una apertura anterior,
@@ -65,16 +66,17 @@ class OrderTickets
                 'quantity' => (float) $i->quantity,
                 'name' => $i->product_name,
                 'note' => $i->note,
-            ])),
+            ]), $only),
         ];
     }
 
     /**
      * Comanda de una venta directa (para llevar, delivery...).
      *
-     * @return array{header: array, stations: array<string, Collection>}
+     * @param  int[]|null  $only  ids de las comandas a imprimir (null: todas)
+     * @return array{header: array, stations: array<int, array{station: PrintStation, items: Collection}>}
      */
-    public function saleOrder(Sale $sale): array
+    public function saleOrder(Sale $sale, ?array $only = null): array
     {
         $service = trim((string) $sale->service_type);
 
@@ -94,7 +96,7 @@ class OrderTickets
                 'quantity' => (float) $d->quantity,
                 'name' => $d->product_name,
                 'note' => $d->note,
-            ])),
+            ]), $only),
         ];
     }
 
@@ -148,6 +150,7 @@ class OrderTickets
                 'control_code' => $sale->control_code,
                 'limit_date' => $sale->limit_date ? Carbon::parse($sale->limit_date)->format('d/m/Y') : null,
                 'qr' => QrSvg::make($qr),
+                'qr_text' => $qr,
             ];
         }
 
@@ -197,24 +200,30 @@ class OrderTickets
     }
 
     /**
-     * Agrupa los productos por estación según la configuración de la sucursal (un producto puede ir a varias).
+     * Agrupa los productos por comanda según lo asignado en la sucursal (un producto puede ir a varias).
      *
      * @param  Collection<int, array{product_id: int, quantity: float, name: string, note: ?string}>  $items
-     * @return array<string, Collection> nombre de la estación => productos
+     * @param  int[]|null  $only
+     * @return array<int, array{station: PrintStation, items: Collection}> id de la comanda => productos
      */
-    private function byStation(int $branchId, Collection $items): array
+    private function byStation(int $branchId, Collection $items, ?array $only = null): array
     {
-        $stations = array_keys(ProductController::PRINTERS);
-        $config = BranchProduct::where('branch_id', $branchId)
+        $stations = PrintStation::active()
+            ->where('branch_id', $branchId)
+            ->when($only !== null, fn ($q) => $q->whereIn('id', $only))
+            ->orderByDesc('is_default')->orderBy('name')
+            ->get();
+        $assigned = PrintStationProduct::whereIn('print_station_id', $stations->modelKeys())
             ->whereIn('product_id', $items->pluck('product_id')->unique())
-            ->get(['product_id', ...$stations])
-            ->keyBy('product_id');
+            ->get(['print_station_id', 'product_id'])
+            ->groupBy('print_station_id');
 
         $result = [];
-        foreach (ProductController::PRINTERS as $column => $label) {
-            $forStation = $items->filter(fn ($i) => $config->get($i['product_id'])?->{$column} === 'x')->values();
+        foreach ($stations as $station) {
+            $products = $assigned->get($station->id, collect())->pluck('product_id')->flip();
+            $forStation = $items->filter(fn ($i) => $products->has($i['product_id']))->values();
             if ($forStation->isNotEmpty()) {
-                $result[mb_strtoupper($label)] = $forStation;
+                $result[$station->id] = ['station' => $station, 'items' => $forStation];
             }
         }
 

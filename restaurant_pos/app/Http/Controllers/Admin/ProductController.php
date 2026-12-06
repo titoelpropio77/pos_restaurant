@@ -6,6 +6,8 @@ use App\Admin\ProductImport;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\PrintStation;
+use App\Models\PrintStationProduct;
 use App\Models\Product;
 use App\Models\ReportGroup;
 use App\Models\Supply;
@@ -26,8 +28,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ProductController extends Controller
 {
     public const DAYS = ['mon' => 'Lu', 'tue' => 'Ma', 'wed' => 'Mi', 'thu' => 'Ju', 'fri' => 'Vi', 'sat' => 'Sá', 'sun' => 'Do'];
-
-    public const PRINTERS = ['print_kitchen' => 'Cocina', 'print_station_1' => 'Punto 1', 'print_station_2' => 'Punto 2', 'print_station_3' => 'Punto 3', 'print_station_4' => 'Punto 4'];
 
     /** Carpeta pública de imágenes subidas de productos (ignorada por git); el POS sólo muestra rutas que empiezan con "legacy/". */
     private const IMAGE_FOLDER = 'legacy/images/products';
@@ -104,12 +104,16 @@ class ProductController extends Controller
     private function form(Product $product): View
     {
         $configuration = $product->branches->keyBy('branch_id');
+        $branches = Branch::orderBy('name')->get()->each(fn (Branch $branch) => PrintStation::defaultFor($branch));
 
         return view('admin.products.form', [
             'product' => $product,
             'categories' => Category::where('status', 'ACTIVE')->orWhere('id', $product->category_id)->orderBy('order_number')->pluck('group_name', 'id'),
-            'branches' => Branch::orderBy('name')->get(),
+            'branches' => $branches,
             'configuration' => $configuration,
+            // Comandas activas de cada sucursal y las que ya tiene el producto
+            'stations' => PrintStation::active()->orderByDesc('is_default')->orderBy('name')->get()->groupBy('branch_id'),
+            'productStations' => $product->exists ? PrintStationProduct::where('product_id', $product->id)->pluck('print_station_id')->all() : [],
             'supplies' => Supply::where('status', 'ACTIVE')->orderBy('supply_name')->get(['id', 'supply_name', 'measure']),
             'groups' => ReportGroup::orderBy('order_number')->pluck('group_name', 'id'),
             'recipe' => old('recipe', $product->recipe->map(fn ($r) => ['supply_id' => $r->supply_id, 'quantity' => (float) $r->quantity])->values()->all()),
@@ -144,6 +148,7 @@ class ProductController extends Controller
             'branches.*.expires_on' => ['nullable', 'date'],
             'branches.*.days' => ['nullable', 'array'],
             'branches.*.printers' => ['nullable', 'array'],
+            'branches.*.printers.*' => ['integer'],
             'recipe' => ['nullable', 'array'],
             'recipe.*.supply_id' => ['required', 'distinct', Tenant::exists('supplies')],
             'recipe.*.quantity' => ['required', 'numeric', 'gt:0'],

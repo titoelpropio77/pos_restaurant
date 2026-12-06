@@ -5,9 +5,9 @@
 @section('empty', empty($stations) ? '1' : '0')
 
 @section('content')
-    @foreach ($stations as $station => $items)
+    @foreach ($stations as ['station' => $station, 'items' => $items])
         <div class="ticket">
-            <div class="center bold inverse">{{ $station }}</div>
+            <div class="center bold inverse">{{ mb_strtoupper($station->name) }}</div>
             @if ($header['additional'])
                 <div class="center bold" style="margin-top: 1mm;">*** ADICIONAL ***</div>
             @endif

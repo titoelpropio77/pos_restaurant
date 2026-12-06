@@ -42,6 +42,7 @@
         'Empresa' => [
             [['admin.catalogs.index', 'branches'], 'fa-building-o', 'Sucursales', 'branches', 'catalogs.branches.view'],
             ['admin.billing.index', 'fa-file-text-o', 'Facturación SIN', 'admin.billing.*', 'billing.view'],
+            ['admin.print_stations.index', 'fa-print', 'Comandas', 'admin.print_stations.*', 'print_stations.view'],
         ],
     ];
     $active = function ($pattern) {

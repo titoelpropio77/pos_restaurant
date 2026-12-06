@@ -10,6 +10,7 @@ use App\Http\Controllers\Pos\PrepaidCardController;
 use App\Http\Controllers\Pos\PrintController;
 use App\Http\Controllers\Pos\SaleController;
 use App\Http\Controllers\Pos\TableController;
+use App\Http\Controllers\QzSigningController;
 use App\Http\Controllers\RestaurantSwitchController;
 use Illuminate\Support\Facades\Route;
 
@@ -52,8 +53,11 @@ Route::middleware(['pos', 'permission:pos.access'])->prefix('pos')->name('pos.')
     Route::post('sales/void', [SaleController::class, 'void'])->middleware('permission:pos.sales.void')->name('sales.void');
     Route::post('sales/print', [SaleController::class, 'print'])->middleware('permission:pos.sales.print')->name('sales.print');
 
-    // Tickets para la ticketera USB de la caja (HTML que el POS imprime desde un iframe)
+    // Tickets de las comandas: jobs dice qué imprimir en cada una (navegador o IP con QZ Tray); el resto es el HTML
     Route::middleware('permission:pos.orders.print')->group(function () {
+        Route::get('print/jobs', [PrintController::class, 'jobs'])->name('print.jobs');
+        Route::get('qz/certificate', [QzSigningController::class, 'certificate'])->name('qz.certificate');
+        Route::get('qz/sign', [QzSigningController::class, 'sign'])->name('qz.sign');
         Route::get('print/table-order', [PrintController::class, 'tableOrder'])->name('print.table-order');
         Route::get('print/sale-order', [PrintController::class, 'saleOrder'])->name('print.sale-order');
         Route::get('print/pre-bill', [PrintController::class, 'preBill'])->name('print.pre-bill');

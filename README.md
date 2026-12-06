@@ -140,6 +140,25 @@ plantillas HTML de `resources/views/pos/tickets/`. La librería de QZ Tray (2.2.
    `digital-certificate.txt` a cada caja como `C:\Program Files\QZ Tray\override.crt` y reiniciar QZ Tray.
    El POS firma cada petición con `GET /pos/qz/sign` (`QzSigningController`).
 
+### Celulares y tablets: puente de impresión
+
+QZ Tray sólo existe para computadoras. Un celular tampoco puede llegar a la ticketera por IP, y el servidor
+está fuera de la red del local. Por eso la computadora de la caja hace de puente:
+
+1. En esa computadora (con QZ Tray y el certificado), abrir el **Puente de impresión** con el ícono de
+   impresora de la barra superior del POS (`/pos/print-bridge`, permiso `pos.print_bridge`). Debe quedar
+   abierto en su propia ventana; se puede seguir usando el POS en otra.
+2. En un celular o tablet (`MesatekPrint.canUseQz()` es falso), el POS manda el ticket a
+   `POST /pos/print/queue`. Las comandas por IP o silenciosas quedan en la tabla `print_jobs` (ESC/POS o
+   HTML ya armados) y las de diálogo se imprimen con el navegador del propio equipo.
+3. El puente consulta `POST /pos/print-bridge/claim` cada 2 segundos, imprime con QZ Tray y avisa el
+   resultado. El celular lo sigue con `GET /pos/print/queue/status` y avisa si algo falló.
+
+Cada consulta del puente lo marca conectado por 15 segundos (`PrintQueue`, en la caché). Sin un puente
+conectado no se encola nada: el celular avisa y abre la impresión del navegador. Si QZ Tray está cerrado,
+el puente deja de consultar y cuenta como desconectado. Lo que nadie imprime en 10 minutos vence, para no
+sacar en cocina un pedido viejo. Los trabajos terminados se borran a los 2 días.
+
 ### Agente heredado (`:8080`)
 
 El agente local `http://<print_ip>:8080/reportes/*.php` es un programa externo que sigue leyendo los nombres

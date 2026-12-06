@@ -48,6 +48,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'pos.tables.transfer' => 'Traspasar mesas',
             'pos.tables.void' => 'Anular mesas e ítems',
             'pos.orders.print' => 'Imprimir comandas, precuentas y notas de venta',
+            'pos.print_bridge' => 'Abrir el puente de impresión (imprime lo que mandan celulares y tablets)',
             'pos.customers.view' => 'Buscar clientes',
             'pos.customers.create' => 'Registrar clientes',
             'pos.customers.update' => 'Editar clientes',

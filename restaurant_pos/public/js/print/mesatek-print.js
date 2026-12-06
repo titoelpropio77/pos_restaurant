@@ -8,6 +8,8 @@
  *     sin diálogo.
  *   - mode "network": QZ Tray envía los bytes ESC/POS (data, en base64) a host:port.
  * Si QZ Tray falla (no está abierto, la impresora no responde...) se avisa y se imprime por el navegador.
+ * En celulares y tablets no existe QZ Tray (canUseQz): el POS deja esos tickets en la cola del puente de impresión
+ * (ver ticket-print.js) y, si no hay puente, se imprimen por el navegador sin intentar QZ Tray.
  *
  * Requiere js/vendor/qz-tray.js. Sin jQuery.
  */
@@ -93,7 +95,9 @@
             if (!printer) {
                 throw new Error('no hay una impresora predeterminada');
             }
-            return fetchText(job.url).then(function (html) {
+            // El puente de impresión trae el HTML ya armado; el POS lo pide a la URL del ticket
+            var html = job.html ? Promise.resolve(job.html) : fetchText(job.url);
+            return html.then(function (html) {
                 if (!html || html.indexOf('data-empty') === -1) {
                     throw new Error('no se pudo obtener el ticket');
                 }
@@ -179,14 +183,16 @@
      * Ejecuta los trabajos uno tras otro. Los del navegador con diálogo se juntan en un solo diálogo
      * (una hoja por comanda), como antes. done se llama siempre al terminar.
      * options.fallback = false: si QZ Tray falla sólo avisa (prueba de impresión).
+     * options.qz = false (o un celular): todo se imprime con el diálogo del navegador.
      * La promesa resuelve true si todo salió por la vía configurada.
      */
     function run(jobs, done, options) {
         jobs = jobs || [];
         options = options || {};
         var ok = true;
-        var dialog = jobs.filter(function (job) { return job.mode !== 'network' && !job.silent; });
-        var direct = jobs.filter(function (job) { return job.mode === 'network' || job.silent; });
+        var qz = options.qz !== false && canUseQz();
+        var dialog = jobs.filter(function (job) { return !qz || (job.mode !== 'network' && !job.silent); });
+        var direct = jobs.filter(function (job) { return qz && (job.mode === 'network' || job.silent); });
         var chain = Promise.resolve();
 
         direct.forEach(function (job) {
@@ -221,10 +227,27 @@
         return url.toString();
     }
 
+    /* Celulares y tablets (también el iPad, que se presenta como Mac con pantalla táctil): sin QZ Tray. */
+    function canUseQz() {
+        var agent = window.navigator.userAgent || '';
+        if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(agent)) {
+            return false;
+        }
+        return !(/Macintosh/.test(agent) && window.navigator.maxTouchPoints > 1);
+    }
+
+    /* Un trabajo sin diálogo ni respaldo por el navegador: lo usa el puente de impresión. */
+    function printDirect(job) {
+        return job.mode === 'network' ? printNetwork(job) : printSilent(job);
+    }
+
     window.MesatekPrint = {
         configure: configure,
         run: run,
         connect: connect,
-        printBrowser: printBrowser
+        canUseQz: canUseQz,
+        printDirect: printDirect,
+        printBrowser: printBrowser,
+        reason: reason
     };
 })(window, document);

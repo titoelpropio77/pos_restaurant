@@ -102,6 +102,10 @@
             </div>
             <form method="POST" action="{{ route('logout') }}" id="fromLogin" class="pos-topbar-actions" onkeypress="if (event.keyCode == 13) event.returnValue = false;">
                 @csrf
+                @can('pos.print_bridge')
+                    {{-- Abre el puente en su propia ventana: imprime lo que mandan celulares y tablets --}}
+                    <a href="{{ route('pos.print-bridge.index') }}" target="mesatek-print-bridge" class="pos-icon-btn" title="Puente de impresión (comandas de celulares y tablets)"><i class="fa fa-print"></i></a>
+                @endcan
                 @if ($user?->canAccessPanel())
                     <a href="{{ route('admin.dashboard') }}" class="pos-icon-btn" title="Panel de administración"><i class="fa fa-cog"></i></a>
                 @endif

@@ -28,6 +28,9 @@ Lo siguiente aplica a `restaurant_pos` (rutas relativas a esa carpeta):
 
 - El frontend del POS es el jQuery heredado (`public/js/pos/pos.js`): los endpoints de `/pos/*` deben responder
   `{"error": "...", "result": ...}` con HTTP 200 (usar `App\Support\PosResponse`); los valores nulos se devuelven como "".
+- Impresión: cada sucursal tiene comandas (`PrintStation`, la Caja por defecto) en modo navegador o IP (QZ Tray).
+  Un ticket nuevo se agrega en `PrintController::jobs` con su versión HTML (`resources/views/pos/tickets/`) y
+  ESC/POS (`Services/Printing/EscPosTickets`). Ver «Impresión» en `README.md`.
 - El agente de impresión externo (`:8080`) sigue usando nombres heredados: `public/js/pos/print-agent.js` los traduce.
 - Errores de negocio: lanzar `App\Exceptions\PosException`; el handler los convierte al contrato JSON.
 - Datos de sesión del cajero (sucursal, almacén, tipo de cambio...): `App\Support\PosContext`.

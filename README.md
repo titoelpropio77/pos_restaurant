@@ -102,6 +102,46 @@ docker compose exec app php artisan migrate:fresh --seed   # ¡borra TODOS los r
 
 ## Impresión
 
+### Comandas (impresoras de cada sucursal)
+
+Se administran en el panel, en **Empresa → Comandas** (permisos `print_stations.*`). Cada sucursal tiene
+la comanda **Caja**, que se crea sola y no se puede eliminar, desactivar ni renombrar. En ella salen las
+notas de venta, las facturas y las precuentas. Las demás comandas (Cocina, Barra...) se registran a mano.
+Cada producto elige, por sucursal, en qué comandas sale («Imprime en»), también desde la carga masiva.
+
+Cada comanda imprime de una de estas formas:
+
+| Modo                 | Cómo imprime                                                                                     |
+|----------------------|--------------------------------------------------------------------------------------------------|
+| Normal (`browser`)   | Ticket HTML en un iframe con el diálogo del navegador (directo con Chrome `--kiosk-printing`).   |
+| Normal + silenciosa  | QZ Tray imprime el HTML sin diálogo en la impresora instalada indicada (vacío = predeterminada). |
+| IP (`network`)       | QZ Tray envía el ticket en ESC/POS a `ip:puerto` (normalmente 9100). Siempre sin diálogo.        |
+
+El botón **Probar** del listado y del formulario imprime una página de prueba, incluso con datos sin
+guardar. Si QZ Tray falla (está cerrado o la impresora no responde), el POS avisa y abre el diálogo del
+navegador para no perder el ticket.
+
+Cómo funciona por dentro: el POS pide `GET /pos/print/jobs` (`PrintController::jobs`), que devuelve un
+trabajo por comanda con algo que imprimir. `public/js/print/mesatek-print.js` los ejecuta; el POS y la
+prueba del panel lo comparten. El ESC/POS se arma en el servidor (`Services/Printing/EscPos.php` y
+`EscPosTickets.php`, página de códigos PC850, QR nativo de la factura) con los mismos datos que las
+plantillas HTML de `resources/views/pos/tickets/`. La librería de QZ Tray (2.2.5) está en
+`public/js/vendor/qz-tray.js`.
+
+### QZ Tray en la caja
+
+1. Instalar y abrir QZ Tray en la computadora de la caja.
+2. Comprobar que la ticketera responde: `Test-NetConnection 192.168.0.200 -Port 9100` debe dar
+   `TcpTestSucceeded : True`.
+3. Configurar la comanda con la IP y pulsar **Probar**.
+4. Sin certificado, QZ Tray pide «Permitir» al conectarse. Para que no pregunte, generar uno una sola vez:
+   `docker compose exec -u www-data app php artisan qz:certificate`. El comando lo guarda en
+   `storage/app/private/qz/`; se puede cambiar con `QZ_CERTIFICATE` y `QZ_PRIVATE_KEY`. Después, copiar
+   `digital-certificate.txt` a cada caja como `C:\Program Files\QZ Tray\override.crt` y reiniciar QZ Tray.
+   El POS firma cada petición con `GET /pos/qz/sign` (`QzSigningController`).
+
+### Agente heredado (`:8080`)
+
 El agente local `http://<print_ip>:8080/reportes/*.php` es un programa externo que sigue leyendo los nombres
 del sistema original. `public/js/pos/print-agent.js` traduce en un solo punto lo que sale hacia él: el resto
 del POS usa los nombres actuales. Los valores de `proceso` (`imprimeAbrirMesa`...) son constantes del agente.
@@ -136,13 +176,14 @@ de entorno (`restaurant_pos/config/pos.php`) sólo son el valor por defecto de u
 | `POS_IMPRESION_NUBE`      | `impresionnube.txt`    | Imprime vía el agente local `http://<ip>:8080`    |
 | `POS_CAMBIO_FECHA`        | `cambiofecha.txt`      | Permite cambiar la fecha de venta                 |
 
-La IP del agente de impresión de cada sucursal está en `branches.print_ip`.
+La IP del agente de impresión heredado de cada sucursal está en `branches.print_ip`. Las impresoras de las comandas
+se configuran aparte (ver [Impresión](#impresión)).
 
 ## Panel del restaurante
 
 http://localhost:8600/admin (o el botón ⚙ del POS), según los permisos del rol del usuario.
 Productos y precios por sucursal, categorías, mesas, personal, usuarios, clientes, inventario
-(stock, movimientos, kardex, insumos, almacenes, proveedores), facturación SIN y 11 reportes
+(stock, movimientos, kardex, insumos, almacenes, proveedores), facturación SIN, comandas y 11 reportes
 exportables a Excel. Los assets (Tailwind + Alpine) se compilan solos al iniciar el contenedor;
 para recompilar tras cambiar vistas: `docker compose exec app npm run build`.
 
@@ -159,6 +200,7 @@ app/
 │   ├── Billing/ControlCode.php         Código de control SIN v7 (Verhoeff + AllegedRC4 + Base64)
 │   ├── Sales/                          RegisterSale, InvoiceNumbering (correlativos)
 │   ├── Tables/TableOrders.php          Apertura, comandas, traspasos, cobro y anulación de mesas
+│   ├── Printing/                       Tickets por comanda (OrderTickets) y su versión ESC/POS
 │   └── StockMovement/SupplyConsumption.php  Descuento de insumos por receta + kardex
 ├── Support/
 │   ├── Tenant.php            Restaurante de la petición (aislamiento entre restaurantes)
@@ -169,6 +211,7 @@ app/
 database/migrations/          Esquema PostgreSQL completo (ver docs/MIGRACION.md)
 resources/views/pos/          Pantalla del POS en Blade (antes index.php + modales)
 public/js/pos/pos.js          Frontend del POS (jQuery heredado, apuntando a rutas Laravel)
+public/js/print/              Impresión en las comandas (navegador o QZ Tray), común al POS y al panel
 public/css/pos/pos.css        Diseño de la pantalla del POS (CSS Grid sobre Bootstrap 3)
 public/legacy/                CSS, JS e imágenes estáticos del sistema original
 ```

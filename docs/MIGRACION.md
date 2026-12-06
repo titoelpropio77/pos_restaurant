@@ -140,13 +140,15 @@ contrato `{"error", "result"}` y los nombres de campo legacy (mayúsculas en ven
 - **Panel de administración** (`/admin`, sólo nivel administrador; Blade + Tailwind 4 + Alpine.js):
   - Inicio: indicadores, gráfico de ventas, productos más vendidos, formas de pago, alertas de stock
     mínimo y de vencimiento de dosificación, últimas ventas.
-  - Productos con precio, días, horario e impresoras por sucursal, imagen, opciones al vender, receta
+  - Productos con precio, días, horario y comandas por sucursal, imagen, opciones al vender, receta
     y grupos de reporte. Categorías, grupos de reporte, clientes, mesas, meseros/personal.
   - Usuarios con su punto de venta (sucursal, almacén, multi-sucursal, puede vender).
   - Inventario: stock valorizado por almacén, movimientos (compra con costo promedio ponderado,
     salida/merma, traspaso, ajuste por conteo) con kardex; insumos, almacenes, proveedores,
     unidades de medida y motivos.
   - Facturación SIN por sucursal: datos fiscales, dosificación con historial, numeración y turnos.
+  - Comandas por sucursal (Caja por defecto y las que se registren): impresión por el navegador,
+    silenciosa o por IP con QZ Tray, con prueba de impresión. Ver «Impresión» en el README.
   - Reportes (filtros, totales, impresión y exportación a Excel): listado de ventas, ventas por día,
     productos vendidos, grupos de reporte, ventas por mesero con comisión, clientes, arqueo de caja,
     ingresos/egresos, ítems eliminados y mesas anuladas, libro de ventas IVA y libro de compras IVA.
@@ -158,13 +160,18 @@ contrato `{"error", "result"}` y los nombres de campo legacy (mayúsculas en ven
   la tabla `productosucursal` tuviera otro).
 - Anular una mesa la marca como anulada (`anulado = 'S'`) para distinguirla de una mesa cobrada.
 - El kardex registra el almacén afectado (`kardex_insumos.almacen_id`).
+- Las 5 estaciones fijas de impresión (`impcoc`, `imppunt1..4` → `print_kitchen`, `print_station_1..4`)
+  pasan a ser comandas registradas (`print_stations` y `print_station_product`). La migración
+  `create_print_stations_tables` y `legacy:importar` convierten las que estaban en uso. Las columnas
+  viejas siguen en `branch_products` y `products`, pero ya no se usan.
 
 **Pendiente** (siguientes fases):
 
 1. **Contabilidad** (`frmGeneral/Contabilidad`): plan de cuentas, comprobantes, libro diario/mayor,
    balance y estado de resultados. Las tablas y modelos existen; en el legacy el asiento automático
    por venta estaba comentado.
-2. **Impresión**: el POS sigue enviando a un agente local `http://<ip_impresion>:8080/reportes/*.php`
-   (ESC/POS). Falta el PDF de factura (`REPORTEPHP/prueba4.php`).
+2. **Impresión**: comandas, precuentas, notas de venta y facturas ya salen por las comandas (navegador o IP
+   con QZ Tray). Todavía usan el agente local `http://<ip_impresion>:8080/reportes/*.php` el cierre de caja,
+   los ingresos/egresos y el modo «impresión en la nube». Falta el PDF de factura (`REPORTEPHP/prueba4.php`).
 3. **Tigo Money** (`tigoMoneyController`, `libTigoMoney`): integración con el servicio externo.
 4. A futuro: reemplazar el frontend jQuery del POS y pasar las banderas `'S'/''` a booleanos.

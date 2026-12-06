@@ -7,6 +7,7 @@ use App\Http\Controllers\Pos\CustomerController;
 use App\Http\Controllers\Pos\ExpenseController;
 use App\Http\Controllers\Pos\PosController;
 use App\Http\Controllers\Pos\PrepaidCardController;
+use App\Http\Controllers\Pos\PrintBridgeController;
 use App\Http\Controllers\Pos\PrintController;
 use App\Http\Controllers\Pos\SaleController;
 use App\Http\Controllers\Pos\TableController;
@@ -56,12 +57,20 @@ Route::middleware(['pos', 'permission:pos.access'])->prefix('pos')->name('pos.')
     // Tickets de las comandas: jobs dice qué imprimir en cada una (navegador o IP con QZ Tray); el resto es el HTML
     Route::middleware('permission:pos.orders.print')->group(function () {
         Route::get('print/jobs', [PrintController::class, 'jobs'])->name('print.jobs');
+        Route::post('print/queue', [PrintController::class, 'queue'])->name('print.queue');
+        Route::get('print/queue/status', [PrintController::class, 'queueStatus'])->name('print.queue.status');
         Route::get('qz/certificate', [QzSigningController::class, 'certificate'])->name('qz.certificate');
         Route::get('qz/sign', [QzSigningController::class, 'sign'])->name('qz.sign');
         Route::get('print/table-order', [PrintController::class, 'tableOrder'])->name('print.table-order');
         Route::get('print/sale-order', [PrintController::class, 'saleOrder'])->name('print.sale-order');
         Route::get('print/pre-bill', [PrintController::class, 'preBill'])->name('print.pre-bill');
         Route::get('print/receipt', [PrintController::class, 'receipt'])->name('print.receipt');
+    });
+    // Puente de impresión: la computadora con QZ Tray imprime lo que encolan celulares y tablets
+    Route::middleware('permission:pos.print_bridge')->group(function () {
+        Route::get('print-bridge', [PrintBridgeController::class, 'index'])->name('print-bridge.index');
+        Route::post('print-bridge/claim', [PrintBridgeController::class, 'claim'])->name('print-bridge.claim');
+        Route::post('print-bridge/{printJob}/finish', [PrintBridgeController::class, 'finish'])->name('print-bridge.finish');
     });
     Route::post('cash_register/open', [CashRegisterController::class, 'open'])->middleware('permission:pos.cash.open')->name('cash_register.open');
     Route::post('cash_register/closing', [CashRegisterController::class, 'closing'])->middleware('permission:pos.cash.close')->name('cash_register.closing');

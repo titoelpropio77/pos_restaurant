@@ -67,6 +67,8 @@ class PosController extends Controller
             'printPreBill' => 'pos.print.pre-bill',
             'printReceipt' => 'pos.print.receipt',
             'printJobs' => 'pos.print.jobs',
+            'printQueue' => 'pos.print.queue',
+            'printQueueStatus' => 'pos.print.queue.status',
             'qzCertificate' => 'pos.qz.certificate',
             'qzSign' => 'pos.qz.sign',
             'openCashRegister' => 'pos.cash_register.open',

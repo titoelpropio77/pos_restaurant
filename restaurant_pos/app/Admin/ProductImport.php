@@ -5,6 +5,7 @@ namespace App\Admin;
 use App\Http\Controllers\Admin\ProductController;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\PrintStation;
 use App\Models\Product;
 use App\Services\Products\BranchSettings;
 use App\Support\SpreadsheetFile;
@@ -41,7 +42,7 @@ class ProductImport
             'color' => 'Opcional: color del botón en hexadecimal (por defecto #337ab7).',
             'estado' => 'Opcional: Activo o Inactivo (por defecto Activo).',
             'sucursales' => 'Opcional: sucursales donde se vende, separadas por coma. Vacío: todas.',
-            'imprime_en' => 'Opcional: impresoras de la comanda separadas por coma ('.implode(', ', ProductController::PRINTERS).'). Vacío: ninguna.',
+            'imprime_en' => 'Opcional: comandas donde sale impreso, separadas por coma (por ejemplo Cocina, Barra). Vacío: ninguna.',
         ];
     }
 
@@ -51,7 +52,7 @@ class ProductImport
         $category = $categories[0] ?? 'PLATOS';
 
         return SpreadsheetFile::template('plantilla-productos', 'Productos', static::columns(), [
-            ['MILANESA DE POLLO', $category, 38, 22.5, '', 1, '#d9534f', 'Activo', '', 'Cocina'],
+            ['MILANESA DE POLLO', $category, 38, 22.5, '', 1, '#d9534f', 'Activo', '', PrintStation::active()->where('is_default', false)->value('name') ?? ''],
             ['SOPA DE MANÍ', $category, 15.5, '', '', 1, '', '', '', ''],
         ], [
             'categoria' => $categories,
@@ -70,7 +71,11 @@ class ProductImport
 
         $categories = Category::where('status', 'ACTIVE')->pluck('id', 'group_name')->mapWithKeys(fn ($id, $name) => [mb_strtolower(trim($name)) => $id])->all();
         $branches = Branch::pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [mb_strtolower(trim($name)) => $id])->all();
-        $printers = collect(ProductController::PRINTERS)->mapWithKeys(fn ($label, $key) => [mb_strtolower($label) => $key])->all();
+        // nombre de la comanda => sucursal => id (cada sucursal tiene sus propias comandas)
+        $stations = PrintStation::active()->get(['id', 'branch_id', 'name'])
+            ->groupBy(fn (PrintStation $s) => mb_strtolower(trim($s->name)))
+            ->map(fn ($list) => ['name' => $list->first()->name, 'ids' => $list->pluck('id', 'branch_id')->all()])
+            ->all();
         $names = Product::pluck('product_name')->map(fn ($n) => mb_strtolower($n))->flip()->all();
         $barcodes = Product::whereNotNull('barcode')->where('barcode', '<>', '')->pluck('barcode')->flip()->all();
 
@@ -140,12 +145,21 @@ class ProductImport
             }
 
             $branchIds = static::pick($cells['sucursales'] ?? '', $branches, fn ($v) => $error("la sucursal «{$v}» no existe."));
-            $printerKeys = static::pick($cells['imprime_en'] ?? '', $printers, fn ($v) => $error("la impresora «{$v}» no existe."));
+            $branchIds = $branchIds ?: array_values($branches);
+            $printers = static::pick($cells['imprime_en'] ?? '', $stations, fn ($v) => $error("la comanda «{$v}» no existe."));
+            foreach ($printers as $station) {
+                if (! array_intersect(array_keys($station['ids']), $branchIds)) {
+                    $error("la comanda «{$station['name']}» no existe en las sucursales del producto.");
+                }
+            }
 
             $products[] = [
                 'data' => $data,
-                'branches' => $branchIds ?: array_values($branches),
-                'printers' => $printerKeys,
+                'branches' => $branchIds,
+                // sucursal => ids de sus comandas
+                'printers' => collect($branchIds)->mapWithKeys(fn ($branchId) => [
+                    $branchId => array_values(array_filter(array_map(fn ($station) => $station['ids'][$branchId] ?? null, $printers))),
+                ])->all(),
             ];
         }
 
@@ -166,7 +180,7 @@ class ProductImport
                 BranchSettings::save($product, collect($item['branches'])->mapWithKeys(fn ($id) => [$id => [
                     'enabled' => true,
                     'days' => array_keys(ProductController::DAYS),
-                    'printers' => $item['printers'],
+                    'printers' => $item['printers'][$id] ?? [],
                 ]])->all());
             }
         });
@@ -190,7 +204,7 @@ class ProductImport
             isset($map[mb_strtolower($value)]) ? $values[] = $map[mb_strtolower($value)] : $unknown($value);
         }
 
-        return array_values(array_unique($values));
+        return array_values(array_unique($values, SORT_REGULAR));
     }
 
     /** Acepta "38.50" y también "38,50" (CSV de Excel en español). */

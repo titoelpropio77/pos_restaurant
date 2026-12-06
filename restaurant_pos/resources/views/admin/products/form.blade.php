@@ -39,7 +39,7 @@
             {{-- Configuración por sucursal --}}
             <section class="card p-6">
                 <h2 class="font-bold">Disponibilidad por sucursal</h2>
-                <p class="mb-4 text-sm text-muted">Precio, días y horario en que aparece en el POS, e impresoras donde sale la comanda. Precio vacío = precio general. Horario 00:00 a 00:00 = todo el día.</p>
+                <p class="mb-4 text-sm text-muted">Precio, días y horario en que aparece en el POS, y comandas donde sale impreso. Precio vacío = precio general. Horario 00:00 a 00:00 = todo el día.</p>
                 <div class="space-y-4">
                     @foreach ($branches as $branch)
                         @php
@@ -47,7 +47,8 @@
                             $base = "branches[{$branch->id}]";
                             $enabled = old("branches.{$branch->id}.enabled", $c ? true : ! $product->exists);
                             $days = old("branches.{$branch->id}.days", $c ? collect(PC::DAYS)->keys()->filter(fn ($d) => $c->{$d})->values()->all() : array_keys(PC::DAYS));
-                            $printers = old("branches.{$branch->id}.printers", $c ? collect(PC::PRINTERS)->keys()->filter(fn ($i) => $c->{$i})->values()->all() : []);
+                            $branchStations = $stations->get($branch->id, collect());
+                            $printers = array_map('intval', old("branches.{$branch->id}.printers", $branchStations->pluck('id')->intersect($productStations)->values()->all()));
                         @endphp
                         <div class="rounded-lg border border-line p-4" x-data="{ on: @js((bool) $enabled) }">
                             <label class="flex cursor-pointer items-center gap-2 font-semibold">
@@ -73,15 +74,18 @@
                                     </div>
                                 </div>
                                 <div class="sm:col-span-2">
-                                    <span class="label">Imprime en</span>
+                                    <span class="label">Imprime en (comandas)</span>
                                     <div class="flex flex-wrap gap-1">
-                                        @foreach (PC::PRINTERS as $key => $text)
+                                        @foreach ($branchStations as $station)
                                             <label class="cursor-pointer">
-                                                <input type="checkbox" name="{{ $base }}[printers][]" value="{{ $key }}" @checked(in_array($key, $printers)) class="peer sr-only">
-                                                <span class="inline-flex h-8 items-center rounded-md border border-line px-2.5 text-xs font-semibold text-muted peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-panel">{{ $text }}</span>
+                                                <input type="checkbox" name="{{ $base }}[printers][]" value="{{ $station->id }}" @checked(in_array($station->id, $printers, true)) class="peer sr-only">
+                                                <span class="inline-flex h-8 items-center rounded-md border border-line px-2.5 text-xs font-semibold text-muted peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-panel">{{ $station->name }}</span>
                                             </label>
                                         @endforeach
                                     </div>
+                                    @can('print_stations.view')
+                                        <a href="{{ route('admin.print_stations.index') }}" class="mt-1 inline-block text-xs text-muted hover:text-ink"><i class="fa fa-cog"></i> Administrar comandas</a>
+                                    @endcan
                                 </div>
                                 <x-admin.field :name="$base.'[expires_on]'" label="Vence (opcional)" type="date" :value="$c && $c->expires_on && $c->expires_on->year < 2999 ? $c->expires_on->format('Y-m-d') : null" />
                             </div>

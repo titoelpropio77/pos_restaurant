@@ -6,10 +6,12 @@ use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\InventoryController;
 use App\Http\Controllers\Admin\MenuQrController;
+use App\Http\Controllers\Admin\PrintStationController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SaleController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\QzSigningController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -47,6 +49,17 @@ Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('p
 Route::get('billing', [BillingController::class, 'index'])->middleware('permission:billing.view')->name('billing.index');
 Route::get('billing/{branch}', [BillingController::class, 'edit'])->middleware('permission:billing.update')->name('billing.edit');
 Route::put('billing/{branch}', [BillingController::class, 'update'])->middleware('permission:billing.update')->name('billing.update');
+
+// Comandas: impresoras de cada sucursal (navegador o IP con QZ Tray) y su prueba de impresión
+Route::get('print-stations', [PrintStationController::class, 'index'])->middleware('permission:print_stations.view')->name('print_stations.index');
+Route::get('print-stations/test', [PrintStationController::class, 'test'])->middleware('permission:print_stations.view')->name('print_stations.test');
+Route::get('print-stations/create', [PrintStationController::class, 'create'])->middleware('permission:print_stations.create')->name('print_stations.create');
+Route::post('print-stations', [PrintStationController::class, 'store'])->middleware('permission:print_stations.create')->name('print_stations.store');
+Route::get('print-stations/{printStation}/edit', [PrintStationController::class, 'edit'])->middleware('permission:print_stations.update')->name('print_stations.edit');
+Route::put('print-stations/{printStation}', [PrintStationController::class, 'update'])->middleware('permission:print_stations.update')->name('print_stations.update');
+Route::delete('print-stations/{printStation}', [PrintStationController::class, 'destroy'])->middleware('permission:print_stations.delete')->name('print_stations.destroy');
+Route::get('qz/certificate', [QzSigningController::class, 'certificate'])->middleware('permission:print_stations.view')->name('qz.certificate');
+Route::get('qz/sign', [QzSigningController::class, 'sign'])->middleware('permission:print_stations.view')->name('qz.sign');
 
 // Inventario
 Route::middleware('permission:inventory.view')->group(function () {

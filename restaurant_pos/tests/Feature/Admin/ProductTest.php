@@ -4,6 +4,8 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\PrintStation;
+use App\Models\PrintStationProduct;
 use App\Models\Product;
 use App\Models\ReportGroup;
 use App\Models\Supply;
@@ -25,7 +27,7 @@ class ProductTest extends AdminTestCase
             'options' => "con mote\nsin llajua\n",
             'branches' => [$branch->id => [
                 'enabled' => 1, 'sale_price' => 48, 'start_time' => '11:00', 'end_time' => '15:00',
-                'days' => ['sat', 'sun'], 'printers' => ['print_kitchen'],
+                'days' => ['sat', 'sun'], 'printers' => [PrintStation::where('branch_id', $branch->id)->where('name', 'Cocina')->value('id')],
             ]],
             'recipe' => [['supply_id' => Supply::first()->id, 'quantity' => 0.5]],
         ], $extra);
@@ -42,7 +44,8 @@ class ProductTest extends AdminTestCase
         $this->assertEquals(20.5, (float) $product->cost_price);
         $this->assertSame(['CON MOTE', 'SIN LLAJUA'], $product->options()->pluck('option_name')->all());
         $this->assertEquals(48, $config->sale_price);
-        $this->assertSame(['x', '', 'x'], [$config->sat, $config->mon, $config->print_kitchen]);
+        $this->assertSame(['x', ''], [$config->sat, $config->mon]);
+        $this->assertSame(['Cocina'], PrintStationProduct::where('product_id', $product->id)->with('station')->get()->pluck('station.name')->all());
         $this->assertSame('11:00', $config->start_time);
         $this->assertCount(1, $product->recipe);
     }

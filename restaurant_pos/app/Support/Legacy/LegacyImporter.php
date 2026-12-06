@@ -354,6 +354,9 @@ class LegacyImporter
             [$this->restaurantId],
         );
 
+        // Las estaciones fijas de impresión (impcoc, imppunt1..4) pasan a ser comandas registradas
+        LegacyPrintStations::convert($this->destination);
+
         $this->destination->statement(
             'update ingresos_usuario i set usuario_id = u.id from usuarios u where i.usuario_id is null and u.usuario = upper(i.usuario)'
         );

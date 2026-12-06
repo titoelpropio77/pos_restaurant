@@ -342,6 +342,8 @@
         myTimer();
     </script>
     <script src="@versioned('js/pos/print-agent.js')"></script>
+    <script src="@versioned('js/vendor/qz-tray.js')"></script>
+    <script src="@versioned('js/print/mesatek-print.js')"></script>
     <script src="@versioned('js/pos/ticket-print.js')"></script>
     <script src="@versioned('js/pos/pos.js')"></script>
     <script src="@versioned('js/pos/tables.js')"></script>

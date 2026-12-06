@@ -57,4 +57,12 @@ return [
 
     // Días de anticipación para avisar el vencimiento de la dosificación
     'days_warning_authorization' => 7,
+
+    // QZ Tray: certificado y llave con los que el servidor firma las peticiones de impresión, para que QZ Tray
+    // no pida «Permitir» en cada conexión. Se generan con `php artisan qz:certificate`. Sin ellos QZ Tray igual
+    // imprime, pero pregunta al conectarse.
+    'qz' => [
+        'certificate' => env('QZ_CERTIFICATE', storage_path('app/private/qz/digital-certificate.txt')),
+        'private_key' => env('QZ_PRIVATE_KEY', storage_path('app/private/qz/private-key.pem')),
+    ],
 ];

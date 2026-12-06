@@ -4,6 +4,8 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\PrintStation;
+use App\Models\PrintStationProduct;
 use App\Models\Product;
 use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -26,6 +28,10 @@ class ProductImportTest extends AdminTestCase
     {
         $main = Branch::where('name', 'CASA MATRIZ')->firstOrFail();
         $north = Branch::create(['name' => 'NORTE', 'status' => 'ACTIVE']);
+        // Cada sucursal tiene sus comandas: en NORTE hay Cocina y Punto 1; Barra sólo existe en la matriz
+        $kitchen = PrintStation::create(['branch_id' => $north->id, 'name' => 'Cocina', 'mode' => 'browser']);
+        $point = PrintStation::create(['branch_id' => $north->id, 'name' => 'Punto 1', 'mode' => 'network', 'ip_address' => '192.168.0.200']);
+        PrintStation::create(['branch_id' => $main->id, 'name' => 'Barra', 'mode' => 'browser']);
 
         $this->get(route('admin.products.index'))->assertSee('Carga masiva');
         $this->post(route('admin.products.import'), ['file' => $this->excel([
@@ -46,9 +52,7 @@ class ProductImportTest extends AdminTestCase
         $this->assertSame((string) $chairo->id, (string) $chairo->product_code);
         $this->assertSame([$north->id], $chairo->branches()->pluck('branch_id')->all());
         $config = $chairo->branches()->first();
-        $this->assertSame('x', $config->print_kitchen);
-        $this->assertSame('x', $config->print_station_1);
-        $this->assertSame('', $config->print_station_2);
+        $this->assertEqualsCanonicalizing([$kitchen->id, $point->id], PrintStationProduct::where('product_id', $chairo->id)->pluck('print_station_id')->all());
         $this->assertSame('x', $config->sun);
         $this->assertEquals(25.5, (float) $config->sale_price);
 
@@ -64,6 +68,8 @@ class ProductImportTest extends AdminTestCase
     {
         $existing = Product::firstOrFail();
         $existing->update(['barcode' => '123']);
+        Branch::create(['name' => 'NORTE', 'status' => 'ACTIVE']);
+        PrintStation::create(['branch_id' => Branch::where('name', 'CASA MATRIZ')->value('id'), 'name' => 'Barra', 'mode' => 'browser']);
         $before = Product::count();
 
         $this->post(route('admin.products.import'), ['file' => $this->excel([
@@ -76,6 +82,7 @@ class ProductImportTest extends AdminTestCase
             ['CODIGO REPETIDO', 'PLATOS', 10, '123', null, null],
             ['bueno', 'PLATOS', 10, null, null, null],
             ['OTRA SUCURSAL', 'PLATOS', 10, null, 'LUNA', 'Horno'],
+            ['BARRA AJENA', 'PLATOS', 10, null, 'NORTE', 'Barra'],
         ])])->assertSessionHasErrors('file');
 
         $errors = implode("\n", session('errors')->get('file'));
@@ -87,7 +94,8 @@ class ProductImportTest extends AdminTestCase
         $this->assertStringContainsString('Fila 7: el código de barras 123', $errors);
         $this->assertStringContainsString('Fila 8: el producto «BUENO» está repetido en la fila 2', $errors);
         $this->assertStringContainsString('Fila 9: la sucursal «LUNA»', $errors);
-        $this->assertStringContainsString('Fila 9: la impresora «Horno»', $errors);
+        $this->assertStringContainsString('Fila 9: la comanda «Horno» no existe', $errors);
+        $this->assertStringContainsString('Fila 10: la comanda «Barra» no existe en las sucursales del producto', $errors);
         $this->assertSame($before, Product::count());
     }
 

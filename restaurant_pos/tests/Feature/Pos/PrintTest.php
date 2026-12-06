@@ -4,8 +4,9 @@ namespace Tests\Feature\Pos;
 
 use App\Models\BillingAuthorization;
 use App\Models\Branch;
-use App\Models\BranchProduct;
 use App\Models\DiningTable;
+use App\Models\PrintStation;
+use App\Models\PrintStationProduct;
 use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\Sale;
@@ -106,12 +107,13 @@ class PrintTest extends PosTestCase
     public function test_one_sheet_per_station(): void
     {
         $flan = Product::where('product_name', 'FLAN')->value('id');
-        BranchProduct::where('product_id', $flan)->update(['print_station_1' => 'x']);
+        $bar = PrintStation::create(['branch_id' => $this->table->branch_id, 'name' => 'Barra', 'mode' => 'browser']);
+        PrintStationProduct::create(['print_station_id' => $bar->id, 'product_id' => $flan]);
 
         $ticket = $this->open(['SILPANCHO' => 1, 'FLAN' => 1]);
 
         $html = $this->get(route('pos.print.table-order', ['table' => $this->table->id, 'ticket' => $ticket, 'date' => today()->toDateString()]))
-            ->assertSee('COCINA')->assertSee('PUNTO 1')->getContent();
+            ->assertSee('COCINA')->assertSee('BARRA')->getContent();
         $this->assertSame(2, substr_count($html, '<div class="ticket">'));
     }
 
@@ -255,5 +257,79 @@ class PrintTest extends PosTestCase
         $table = DiningTable::create(['table_number' => 'N1', 'branch_id' => $other->id, 'status' => 'ACTIVE']);
 
         $this->get(route('pos.print.pre-bill', ['table' => $table->id, 'date' => today()->toDateString()]))->assertNotFound();
+    }
+
+    private function jobs(array $params): array
+    {
+        return $this->ajax('get', 'pos.print.jobs', $params)->assertJsonPath('error', '')->json('result');
+    }
+
+    public function test_the_jobs_send_each_station_its_products_and_how_to_print_them(): void
+    {
+        $flan = Product::where('product_name', 'FLAN')->value('id');
+        $bar = PrintStation::create(['branch_id' => $this->table->branch_id, 'name' => 'Barra', 'mode' => 'network', 'ip_address' => '192.168.0.200', 'port' => 9100]);
+        PrintStationProduct::create(['print_station_id' => $bar->id, 'product_id' => $flan]);
+        $ticket = $this->open(['SILPANCHO' => 1, 'FLAN' => 1]);
+
+        $jobs = collect($this->jobs(['type' => 'table-order', 'table' => $this->table->id, 'ticket' => $ticket, 'date' => today()->toDateString()]))->keyBy('station');
+
+        $this->assertEqualsCanonicalizing(['Cocina', 'Barra'], $jobs->keys()->all());
+        // Cocina: por el navegador, con diálogo y sin ESC/POS
+        $this->assertSame(['browser', false, ''], [$jobs['Cocina']['mode'], $jobs['Cocina']['silent'], $jobs['Cocina']['data']]);
+        $this->get($jobs['Cocina']['url'])->assertSee('SILPANCHO')->assertDontSee('FLAN');
+        // Barra: por IP, siempre silenciosa, con el ticket en ESC/POS
+        $this->assertSame(['network', true, '192.168.0.200', 9100], [$jobs['Barra']['mode'], $jobs['Barra']['silent'], $jobs['Barra']['host'], $jobs['Barra']['port']]);
+        $raw = base64_decode($jobs['Barra']['data']);
+        $this->assertStringStartsWith("\x1B@", $raw);
+        $this->assertStringContainsString('FLAN', $raw);
+        $this->assertStringNotContainsString('SILPANCHO', $raw);
+        $this->assertStringEndsWith("\x1DVB\x00", $raw);
+    }
+
+    public function test_inactive_stations_and_products_without_station_do_not_print(): void
+    {
+        PrintStation::where('name', 'Cocina')->update(['status' => 'INACTIVE']);
+        $ticket = $this->open(['SILPANCHO' => 1]);
+
+        $this->assertSame([], $this->jobs(['type' => 'table-order', 'table' => $this->table->id, 'ticket' => $ticket, 'date' => today()->toDateString()]));
+    }
+
+    public function test_receipts_and_pre_bills_go_to_the_default_station(): void
+    {
+        $caja = PrintStation::where('branch_id', $this->table->branch_id)->where('is_default', true)->sole();
+        $caja->update(['mode' => 'network', 'ip_address' => '192.168.0.200', 'port' => 9100]);
+        Restaurant::firstOrFail()->update(['options' => ['billing' => false]]);
+        $sale = $this->sell('SILPANCHO');
+
+        [$job] = $this->jobs(['type' => 'receipt', 'sale' => $sale]);
+        $this->assertSame(['Caja', 'network'], [$job['station'], $job['mode']]);
+        $raw = base64_decode($job['data']);
+        $this->assertStringContainsString('NOTA DE VENTA', $raw);
+        $this->assertStringContainsString('SILPANCHO', $raw);
+
+        $this->open(['FLAN' => 1]);
+        [$job] = $this->jobs(['type' => 'pre-bill', 'table' => $this->table->id, 'date' => today()->toDateString()]);
+        $this->assertStringContainsString('PRECUENTA', base64_decode($job['data']));
+    }
+
+    public function test_the_invoice_in_escpos_has_its_qr(): void
+    {
+        PrintStation::where('is_default', true)->update(['mode' => 'network', 'ip_address' => '192.168.0.200']);
+        $sale = Sale::findOrFail($this->sell('SILPANCHO', ['nameCustomer' => 'ANA ROJAS', 'customerTaxId' => '1234567']));
+
+        $raw = base64_decode($this->jobs(['type' => 'receipt', 'sale' => $sale->id])[0]['data']);
+
+        $this->assertStringContainsString('FACTURA', $raw);
+        $this->assertStringContainsString($sale->control_code, $raw);
+        $this->assertStringContainsString("\x1D(k", $raw);
+        // Tildes en la página de códigos PC850
+        $this->assertStringContainsString("C\xA2digo de control", $raw);
+    }
+
+    public function test_a_new_branch_gets_its_default_station(): void
+    {
+        $branch = Branch::create(['name' => 'NORTE', 'status' => 'ACTIVE']);
+
+        $this->assertSame(['Caja'], PrintStation::where('branch_id', $branch->id)->where('is_default', true)->pluck('name')->all());
     }
 }
